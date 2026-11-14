@@ -6,7 +6,7 @@ import { pdfPassword } from '../lib/passwords'
 import { closePdf, formatSize, type PDFDocumentProxy } from '../lib/pdf'
 import { pagesIn, parseSpec, toSpec } from '../lib/ranges'
 import { useResult } from '../lib/result'
-import { DEFAULT_NUMBERS, DEFAULT_WATERMARK, NUMBER_FORMATS, STAMP_POSITIONS, numberText, stampProblem, type NumberSettings, type StampSettings, type StampStyle, type WatermarkSettings } from '../lib/stamps'
+import { DEFAULT_IMAGE_WATERMARK, DEFAULT_NUMBERS, DEFAULT_WATERMARK, MAX_WATERMARK_IMAGE_BYTES, NUMBER_FORMATS, STAMP_POSITIONS, numberText, stampProblem, type ImageWatermarkSettings, type NumberSettings, type StampPosition, type StampSettings, type StampStyle, type WatermarkSettings } from '../lib/stamps'
 import { checkProjectPages, type ProjectStates } from '../lib/projects'
 import { useProject } from '../lib/useProject'
 import { usePdfLoader } from '../lib/usePdfLoader'
@@ -29,6 +29,12 @@ export function StampTool({ active = true }: { active?: boolean }) {
   const [watermarkOn, setWatermarkOn] = useState(false)
   const [numbers, setNumbers] = useState<NumberSettings>({ ...DEFAULT_NUMBERS })
   const [watermark, setWatermark] = useState<WatermarkSettings>({ ...DEFAULT_WATERMARK })
+  const [imageOn, setImageOn] = useState(false)
+  const [image, setImage] = useState<ImageWatermarkSettings>({ ...DEFAULT_IMAGE_WATERMARK })
+  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null)
+  const pictureRef = useRef(picture)
+  const imageFile = picture?.file ?? null
+  const imageInput = useRef<HTMLInputElement>(null)
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,12 +45,12 @@ export function StampTool({ active = true }: { active?: boolean }) {
   const version = useRef(0)
   const pending = useRef<AbortController | null>(null)
   const loader = usePdfLoader()
-  const settings: StampSettings = { pages: spec, numbers: numbersOn ? numbers : null, watermark: watermarkOn ? watermark : null }
-  const result = useResult<Preview>([file, JSON.stringify(settings)])
+  const settings: StampSettings = { pages: spec, numbers: numbersOn ? numbers : null, watermark: watermarkOn ? watermark : null, image: imageOn ? image : null }
+  const result = useResult<Preview>([file, JSON.stringify(settings), imageOn ? imageFile : null])
   const total = doc?.numPages ?? 0
   const selection = useMemo(() => parseSpec(spec, total), [spec, total])
   const selected = useMemo(() => pagesIn(selection.ranges), [selection.ranges])
-  const problem = stampProblem(settings, total)
+  const problem = stampProblem(settings, total) ?? (imageOn ? imageFileProblem(imageFile) : null)
   const onReady = useCallback((ready: PDFDocumentProxy | null) => setRendered(ready), [])
 
   useEffect(() => () => {
@@ -52,7 +58,16 @@ export function StampTool({ active = true }: { active?: boolean }) {
     pending.current?.abort()
     closePdf(documentRef.current)
     closePdf(previewDoc.current)
+    if (pictureRef.current) URL.revokeObjectURL(pictureRef.current.url)
   }, [])
+
+  /** Show `next` as the watermark picture, releasing the previous one's object URL. */
+  function setImageFile(next: File | null) {
+    if (pictureRef.current?.file === next) return
+    if (pictureRef.current) URL.revokeObjectURL(pictureRef.current.url)
+    pictureRef.current = next ? { file: next, url: URL.createObjectURL(next) } : null
+    setPicture(pictureRef.current)
+  }
 
   function cancelPreview() {
     pending.current?.abort()
@@ -83,8 +98,8 @@ export function StampTool({ active = true }: { active?: boolean }) {
     setRendered(null)
   }
 
-  const project = useProject('stamps', file && doc ? { tool: 'stamps', file, state: { spec, numbersOn, watermarkOn, numbers, watermark, page } } : null,
-    spec !== (total === 1 ? '1' : `1-${total}`) || !numbersOn || watermarkOn
+  const project = useProject('stamps', file && doc ? { tool: 'stamps', file, state: { spec, numbersOn, watermarkOn, numbers, watermark, imageOn, image, imageFile, page } } : null,
+    spec !== (total === 1 ? '1' : `1-${total}`) || !numbersOn || watermarkOn || imageOn
       || JSON.stringify(numbers) !== JSON.stringify(DEFAULT_NUMBERS) || JSON.stringify(watermark) !== JSON.stringify(DEFAULT_WATERMARK),
     (saved) => open(saved.file, saved.state))
   function chooseAnother() { if (project.canReplace()) { project.reset(); reset() } }
@@ -93,6 +108,7 @@ export function StampTool({ active = true }: { active?: boolean }) {
     if (!saved) { if (!project.canReplace()) return false; project.reset() }
     reset()
     setNumbersOn(true); setWatermarkOn(false); setNumbers({ ...DEFAULT_NUMBERS }); setWatermark({ ...DEFAULT_WATERMARK })
+    setImageOn(false); setImage({ ...DEFAULT_IMAGE_WATERMARK }); setImageFile(null)
     const current = version.current
     setFile(next)
     try {
@@ -106,6 +122,7 @@ export function StampTool({ active = true }: { active?: boolean }) {
       setSpec(saved?.spec ?? (loaded.numPages === 1 ? '1' : `1-${loaded.numPages}`))
       if (saved) {
         setNumbersOn(saved.numbersOn); setWatermarkOn(saved.watermarkOn); setNumbers(saved.numbers); setWatermark(saved.watermark); setPage(saved.page)
+        setImageOn(saved.imageOn); setImage(saved.image); setImageFile(saved.imageFile)
       }
       return true
     } catch (err) {
@@ -125,7 +142,7 @@ export function StampTool({ active = true }: { active?: boolean }) {
     setHasPreview(false)
     setError(null)
     try {
-      const output = await stampPdf(file, settings, controller.signal)
+      const output = await stampPdf(file, settings, controller.signal, imageFile)
       if (controller.signal.aborted) return
       const renderedPdf = await loader.load(output, 'preview')
       if (controller.signal.aborted || pending.current !== controller) { closePdf(renderedPdf); return }
@@ -148,9 +165,17 @@ export function StampTool({ active = true }: { active?: boolean }) {
     setPage(number)
   }
 
+  function chooseImage(next: File | undefined) {
+    if (!next) return
+    setImageFile(next)
+    setImageOn(true)
+  }
+
   function take(files: File[]) {
     const [next] = pickFiles(files, 'pdf').wanted
     if (next) void open(next)
+    // With a PDF open, a dropped picture becomes the image watermark.
+    else if (doc) chooseImage(pickFiles(files, 'image').wanted[0])
   }
   const dragging = useWindowDrop(take, active)
   useReceive('stamps', take)
@@ -174,9 +199,10 @@ export function StampTool({ active = true }: { active?: boolean }) {
         <ProjectControls project={project} />
         <fieldset disabled={busy} className="space-y-5 disabled:opacity-60">
           <legend className="sr-only">Numbers and watermark settings</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-3">
             <FeatureToggle label="Page numbers" hint="Headers or footers on selected pages" checked={numbersOn} onChange={setNumbersOn} />
             <FeatureToggle label="Text watermark" hint="A translucent label on selected pages" checked={watermarkOn} onChange={setWatermarkOn} />
+            <FeatureToggle label="Image watermark" hint="A logo or stamp picture on selected pages" checked={imageOn} onChange={setImageOn} />
           </div>
           {numbersOn && <div className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
             <h2 className="font-medium">Page numbers</h2>
@@ -205,6 +231,29 @@ export function StampTool({ active = true }: { active?: boolean }) {
             <p className="text-sm text-zinc-500">0° is horizontal; negative angles rise from left to right. Long text scales down to fit inside the margins.</p>
           </div>}
 
+          {imageOn && <div className="space-y-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+            <h2 className="font-medium">Image watermark</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              {picture && <img src={picture.url} alt="Watermark image" className="h-14 max-w-32 rounded border border-zinc-200 bg-[repeating-conic-gradient(#e4e4e7_0_25%,#fff_0_50%)] bg-[length:12px_12px] object-contain dark:border-zinc-700" />}
+              <div className="min-w-0 flex-1">
+                {imageFile ? <p className="truncate text-sm font-medium">{imageFile.name} <span className="font-normal text-zinc-500">· {formatSize(imageFile.size)}</span></p>
+                  : <p className="text-sm text-zinc-500">Choose a PNG or JPEG, or drop one here. A PNG with a transparent background works best for logos.</p>}
+              </div>
+              <button type="button" onClick={() => imageInput.current?.click()} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700">{imageFile ? 'Choose another image' : 'Choose image'}</button>
+              <input ref={imageInput} type="file" hidden accept="image/png,image/jpeg,.png,.jpg,.jpeg" aria-label="Watermark image file" onChange={(e) => { chooseImage(pickFiles(e.target.files ?? [], 'image').wanted[0]); e.target.value = '' }} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <label className="space-y-1 text-sm">Image position<select aria-label="Image position" value={image.position} onChange={(e) => setImage({ ...image, position: e.target.value as StampPosition })} className={`${FIELD} block w-full py-2`}>
+                {STAMP_POSITIONS.map(([position, text]) => <option key={position} value={position}>{text}</option>)}
+              </select></label>
+              <NumericField label="Image width (% of page)" value={image.width} min={1} max={100} onChange={(width) => setImage({ ...image, width })} />
+              <NumericField label="Image margin (pt)" value={image.margin} min={0} max={144} onChange={(margin) => setImage({ ...image, margin })} />
+              <label className="space-y-1 text-sm">Image opacity ({Math.round(image.opacity * 100)}%)<input aria-label="Image opacity" type="range" min={1} max={100} value={image.opacity * 100} onChange={(e) => setImage({ ...image, opacity: Number(e.target.value) / 100 })} className="block w-full accent-rose-600" /></label>
+              <NumericField label="Image rotation (degrees)" value={image.rotation} min={-180} max={180} onChange={(rotation) => setImage({ ...image, rotation })} />
+            </div>
+            <p className="text-sm text-zinc-500">The height follows the picture’s proportions, and large images shrink to fit inside the margins. The picture is stored once in the PDF however many pages show it.</p>
+          </div>}
+
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="stamp-pages" className="text-sm font-medium">Pages to mark</label>
@@ -214,7 +263,7 @@ export function StampTool({ active = true }: { active?: boolean }) {
               </div>
             </div>
             <input id="stamp-pages" value={spec} onChange={(e) => setSpec(e.target.value)} placeholder="e.g. 2-5, 8-" autoComplete="off" spellCheck={false} aria-invalid={selection.invalid.length > 0} aria-describedby="stamp-pages-hint" className={`${FIELD} mt-1 w-full px-3 py-2 font-mono`} />
-            <p id="stamp-pages-hint" className="mt-1 text-sm text-zinc-500">Type ranges or click thumbnails. Both enabled features apply to these pages, once each in document order.</p>
+            <p id="stamp-pages-hint" className="mt-1 text-sm text-zinc-500">Type ranges or click thumbnails. The enabled features apply to these pages, once each in document order.</p>
           </div>
           <p className="text-sm text-zinc-500">{selected.size} of {total} pages selected</p>
           <ol className="grid max-h-64 grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3 overflow-y-auto p-1">
@@ -247,10 +296,23 @@ export function StampTool({ active = true }: { active?: boolean }) {
         <DocumentPreview doc={result.value?.doc ?? doc} page={page} onReady={onReady} />
       </section>}
       {result.value && rendered === result.value.doc && <ResultCard file={result.value.file} from="stamps" onDismiss={dismissPreview} downloadLabel="Download PDF">
-        {selected.size} {selected.size === 1 ? 'page' : 'pages'} marked · {numbersOn && watermarkOn ? 'Page numbers and watermark' : numbersOn ? 'Page numbers' : 'Watermark'}
+        {selected.size} {selected.size === 1 ? 'page' : 'pages'} marked · {featureList([numbersOn && 'page numbers', watermarkOn && 'text watermark', imageOn && 'image watermark'])}
       </ResultCard>}
     </div>
   )
+}
+
+/** "Page numbers", "Page numbers and image watermark", "Page numbers, text watermark and image watermark". */
+function featureList(names: (string | false)[]) {
+  const on = names.filter((name): name is string => !!name)
+  const text = on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on[on.length - 1]}` : on[0] ?? ''
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function imageFileProblem(file: File | null): string | null {
+  if (!file) return 'Choose an image for the image watermark.'
+  if (file.size > MAX_WATERMARK_IMAGE_BYTES) return 'Choose a watermark image of 20 MB or less.'
+  return null
 }
 
 function FeatureToggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (value: boolean) => void }) {

@@ -7,6 +7,14 @@ The native bridge is compiled against Node-API headers (MIT).
 
 pdfer bundles Electron (MIT), electron-updater (MIT), CPython (PSF), and its
 Python dependencies, including openpyxl and et-xmlfile (MIT) for spreadsheets.
+Tables are found with pdfplumber and pdfminer.six (MIT), which use
+cryptography (Apache-2.0 OR BSD-3-Clause), cffi (MIT), pycparser (BSD-3-Clause)
+and charset-normalizer (MIT).
+Certificate signatures use pyHanko, pyhanko-certvalidator, asn1crypto,
+oscrypto, tzlocal and uritools (MIT), lxml (BSD-3-Clause), aiohttp with
+multidict, yarl, frozenlist, aiosignal and propcache (Apache-2.0), attrs (MIT)
+and certifi (MPL-2.0). pdfer never uses their network features: signing and
+checking make no requests.
 Electron includes its LICENSE and LICENSES.chromium.html.
 Python package metadata and bundled DejaVu font licensing are retained with the
 backend. See the source distributions for each component's complete notices.

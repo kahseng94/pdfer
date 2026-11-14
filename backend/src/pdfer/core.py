@@ -814,6 +814,19 @@ class _TextStamp(_Edit):
 
 
 @dataclass(frozen=True, kw_only=True)
+class _ImageStamp(_Edit):
+    """A picture centred on (x, y) in display coordinates, turned about its centre."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+    image: int
+    opacity: float
+    rotation: float
+
+
+@dataclass(frozen=True, kw_only=True)
 class ImageEdit(_Edit):
     x: float
     y: float
@@ -894,7 +907,7 @@ class DrawEdit(_Edit):
     stroke_width: float
 
 
-Edit = TextEdit | ImageEdit | RegionEdit | ShapeEdit | HighlightEdit | LineEdit | DrawEdit | _TextStamp
+Edit = TextEdit | ImageEdit | RegionEdit | ShapeEdit | HighlightEdit | LineEdit | DrawEdit | _TextStamp | _ImageStamp
 
 _MAX_COORD = 100_000
 _MAX_TEXT = 5_000
@@ -1268,11 +1281,26 @@ class Watermark(StampStyle):
     rotation: float
 
 
+@dataclass(frozen=True, kw_only=True)
+class ImageWatermark:
+    position: str
+    margin: float
+    width: float
+    """Percent of the displayed page width; the height follows the picture's proportions."""
+    opacity: float
+    rotation: float
+
+
 @dataclass(frozen=True)
 class StampOptions:
     pages: tuple[int, ...]
     numbers: PageNumbers | None
     watermark: Watermark | None
+    image: ImageWatermark | None = None
+
+
+MAX_WATERMARK_IMAGE_BYTES = 20 * 1024 * 1024
+MAX_WATERMARK_IMAGE_PIXELS = 40_000_000
 
 
 def parse_stamps(spec: str, total: int) -> StampOptions:
@@ -1316,9 +1344,35 @@ def parse_stamps(spec: str, total: int) -> StampOptions:
             **style(f, STAMP_POSITIONS, 200), text=text,
             opacity=f.num("opacity", 0.01, 1), rotation=f.num("rotation", -180, 180),
         )
-    if numbers is None and watermark is None:
-        raise PdfToolError("Enable page numbers, a watermark, or both.")
-    return StampOptions(pages, numbers, watermark)
+    image = None
+    if fields.item.get("image") is not None:
+        f = _Fields(fields.item["image"], "Image watermark")
+        image = ImageWatermark(
+            position=f.choice("position", STAMP_POSITIONS), margin=f.num("margin", 0, 144), width=f.num("width", 1, 100),
+            opacity=f.num("opacity", 0.01, 1), rotation=f.num("rotation", -180, 180),
+        )
+    if numbers is None and watermark is None and image is None:
+        raise PdfToolError("Enable page numbers, a text watermark or an image watermark.")
+    return StampOptions(pages, numbers, watermark, image)
+
+
+def watermark_image_aspect(data: bytes, name: str = "image") -> float:
+    """Width / height of a PNG or JPEG as it is displayed, after its EXIF orientation."""
+    if len(data) > MAX_WATERMARK_IMAGE_BYTES:
+        raise PdfToolError("Choose a watermark image of 20 MB or less.")
+    try:
+        with Image.open(BytesIO(data)) as opened:
+            if opened.format not in ("PNG", "JPEG"):
+                raise PdfToolError("Choose a PNG or JPEG image for the watermark.")
+            if opened.width * opened.height > MAX_WATERMARK_IMAGE_PIXELS:
+                raise PdfToolError("Choose a watermark image with at most 40 million pixels.")
+            turned = opened.getexif().get(0x0112, 1) in (5, 6, 7, 8)
+            width, height = (opened.height, opened.width) if turned else (opened.width, opened.height)
+    except PdfToolError:
+        raise
+    except Exception:  # noqa: BLE001 - PIL raises a mixed bag for data it can't read
+        raise PdfToolError(f"{name} isn't an image pdfer can read.") from None
+    return width / height
 
 
 def page_number_text(style: PageNumbers, page: int, index: int, selected: int, total: int) -> str:
@@ -1330,46 +1384,66 @@ def page_number_text(style: PageNumbers, page: int, index: int, selected: int, t
     return f"{prefix}{number}{suffix}"
 
 
+def _fit_rotated(page: int, width: float, height: float, margin: float, box: tuple[float, float], rotation: float) -> tuple[float, float, float]:
+    """The scale (at most 1) that fits a box turned by `rotation` degrees inside the margins, and the turned box's size."""
+    if width <= 2 * margin or height <= 2 * margin:
+        raise PdfToolError(f"Page {page} is too small for these margins. Reduce the margin.")
+    angle = math.radians(rotation)
+    cos, sin = abs(math.cos(angle)), abs(math.sin(angle))
+    turned = (box[0] * cos + box[1] * sin, box[0] * sin + box[1] * cos)
+    return min(1, (width - 2 * margin) / turned[0], (height - 2 * margin) / turned[1]), turned[0], turned[1]
+
+
+def _stamp_centre(position: str, width: float, height: float, margin: float, box_width: float, box_height: float) -> tuple[float, float]:
+    vertical, horizontal = ("middle", "center") if position == "center" else position.split("-")
+    x = {"left": margin + box_width / 2, "center": width / 2, "right": width - margin - box_width / 2}[horizontal]
+    y = {"top": margin + box_height / 2, "middle": height / 2, "bottom": height - margin - box_height / 2}[vertical]
+    return x, y
+
+
+def _place_image_stamp(page: int, width: float, height: float, unit: float, style: ImageWatermark, aspect: float) -> "_ImageStamp":
+    margin = style.margin / unit
+    image_width = width * style.width / 100
+    image_height = image_width / aspect
+    scale, box_width, box_height = _fit_rotated(page, width, height, margin, (image_width, image_height), style.rotation)
+    x, y = _stamp_centre(style.position, width, height, margin, box_width * scale, box_height * scale)
+    return _ImageStamp(page=page, x=x, y=y, width=image_width * scale, height=image_height * scale, image=0,
+                       opacity=style.opacity, rotation=style.rotation)
+
+
 def _place_stamp(
     page: int, width: float, height: float, unit: float, style: StampStyle, text: str,
     *, opacity: float = 1, rotation: float = 0,
 ) -> _TextStamp:
     size = style.size / unit
     margin = style.margin / unit
-    if width <= 2 * margin or height <= 2 * margin:
-        raise PdfToolError(f"Page {page} is too small for these margins. Reduce the margin.")
     text_width = max(size * 0.5, sum(font.width(ch) for font, run in _runs(style.family, text) for ch in run) * size / 1000)
     text_height = size * TEXT_LINE_HEIGHT
-    angle = math.radians(rotation)
-    cos, sin = abs(math.cos(angle)), abs(math.sin(angle))
-    box_width = text_width * cos + text_height * sin
-    box_height = text_width * sin + text_height * cos
-    scale = min(1, (width - 2 * margin) / box_width, (height - 2 * margin) / box_height)
+    scale, box_width, box_height = _fit_rotated(page, width, height, margin, (text_width, text_height), rotation)
     if size * scale < 0.001:
         raise PdfToolError(f"The stamp on page {page} would be too small to render. Use less text or a larger font size.")
-    box_width *= scale
-    box_height *= scale
-    if style.position == "center":
-        vertical, horizontal = "middle", "center"
-    else:
-        vertical, horizontal = style.position.split("-")
-    x = {"left": margin + box_width / 2, "center": width / 2, "right": width - margin - box_width / 2}[horizontal]
-    y = {"top": margin + box_height / 2, "middle": height / 2, "bottom": height - margin - box_height / 2}[vertical]
+    x, y = _stamp_centre(style.position, width, height, margin, box_width * scale, box_height * scale)
     return _TextStamp(
         page=page, x=x, y=y, width=text_width * scale, height=text_height * scale,
         text=text, size=size * scale, color=style.color, family=style.family, opacity=opacity, rotation=rotation,
     )
 
 
-def stamp(data: bytes, spec: str, name: str = "file", password: str = "") -> bytes:
+def stamp(data: bytes, spec: str, name: str = "file", password: str = "", image: bytes | None = None, image_name: str = "image") -> bytes:
     """Return the complete document with numbers/watermarks only on selected pages.
 
     The same bytes are rendered for the preview and offered for download.
     Margins and font sizes are physical points, including pages with /UserUnit.
+    An image watermark needs `image` (PNG or JPEG), embedded once and shared by every page.
     """
     with _open(data, name, password) as pdf:
         options = parse_stamps(spec, len(pdf.pages))
-        painter = _Painter(pdf, ())
+        aspect = None
+        if options.image is not None:
+            if image is None:
+                raise PdfToolError("Choose an image for the image watermark.")
+            aspect = watermark_image_aspect(image, image_name)
+        painter = _Painter(pdf, [(image_name, image)] if aspect is not None else ())
         for index, number in enumerate(options.pages):
             page = pdf.pages[number - 1]
             _, width, height = _display_frame(page)
@@ -1380,6 +1454,8 @@ def stamp(data: bytes, spec: str, name: str = "file", password: str = "") -> byt
             if not math.isfinite(unit) or unit <= 0:
                 unit = 1
             edits: list[Edit] = []
+            if options.image and aspect is not None:
+                edits.append(_place_image_stamp(number, width, height, unit, options.image, aspect))
             if options.watermark:
                 w = options.watermark
                 edits.append(_place_stamp(number, width, height, unit, w, w.text, opacity=w.opacity, rotation=w.rotation))
@@ -1570,6 +1646,8 @@ class _Painter:
                 ops.append(_op("q"))
             if isinstance(e, _TextStamp):
                 ops += self._stamp(page, e, height)
+            elif isinstance(e, _ImageStamp):
+                ops += self._image_stamp(page, e, height)
             elif isinstance(e, TextEdit):
                 ops += self._text(page, e, height)
             elif isinstance(e, ImageEdit):
@@ -1655,13 +1733,29 @@ class _Painter:
         ops.append(_op("ET"))
         return ops
 
-    def _stamp(self, page: pikepdf.Page, e: _TextStamp, height: float) -> list[Instruction]:
-        state = self.opacities.get(e.opacity)
+    def _opacity(self, page: pikepdf.Page, opacity: float) -> pikepdf.Name:
+        state = self.opacities.get(opacity)
         if state is None:
-            state = self.opacities[e.opacity] = self.pdf.make_indirect(
-                pikepdf.Dictionary(Type=pikepdf.Name.ExtGState, ca=e.opacity, CA=e.opacity, BM=pikepdf.Name.Normal)
+            state = self.opacities[opacity] = self.pdf.make_indirect(
+                pikepdf.Dictionary(Type=pikepdf.Name.ExtGState, ca=opacity, CA=opacity, BM=pikepdf.Name.Normal)
             )
-        name = self._resource(page, f"stamp-opacity:{e.opacity}", state, pikepdf.Name.ExtGState, "GS")
+        return self._resource(page, f"stamp-opacity:{opacity}", state, pikepdf.Name.ExtGState, "GS")
+
+    def _image_stamp(self, page: pikepdf.Page, e: _ImageStamp, height: float) -> list[Instruction]:
+        name = self._opacity(page, e.opacity)
+        picture = self.pictures.get(e.image)
+        if picture is None:
+            picture = self.pictures[e.image] = _image_xobject(self.pdf, *self.images[e.image])
+        image = self._resource(page, f"image{e.image}", picture, pikepdf.Name.XObject, "Im")
+        angle = math.radians(-e.rotation)  # display coordinates have y down
+        cos, sin = math.cos(angle), math.sin(angle)
+        return [
+            _op("q"), _op("gs", name), _op("cm", cos, sin, -sin, cos, e.x, height - e.y),
+            _op("cm", e.width, 0, 0, e.height, -e.width / 2, -e.height / 2), _op("Do", image), _op("Q"),
+        ]
+
+    def _stamp(self, page: pikepdf.Page, e: _TextStamp, height: float) -> list[Instruction]:
+        name = self._opacity(page, e.opacity)
         angle = math.radians(-e.rotation)  # display coordinates have y down
         cos, sin = math.cos(angle), math.sin(angle)
         text = TextEdit(page=e.page, x=-e.width / 2, y=-e.height / 2, text=e.text, size=e.size, color=e.color, family=e.family)

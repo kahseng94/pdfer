@@ -13,6 +13,10 @@ import type { OfficeKind, OfficeStatus } from './office'
 import type { SheetView } from './sheetView'
 import { parseSummary, type CsvDelimiter, type CsvSummary, type WorkbookSheets, type WorkbookSummary, type CsvColumnTypes, type CsvConversionPreview } from './spreadsheets'
 import { parsePhotoResults, type PhotoEdit, type PhotoInfo, type PhotoResult } from './photoEdits'
+import type { TableMode, TableScan } from './pdfTables'
+import type { ImposeSettings } from './imposition'
+import type { CertificateInfo, NewCertificate, SignatureChecks, SignSettings } from './certsign'
+import { parseSanitizeReport, type AttachmentList, type NewAttachment, type SanitizeCategory, type SanitizeReport, type SanitizeScan } from './hiddenData'
 
 export type SplitMode = 'ranges' | 'each' | 'extract'
 
@@ -157,10 +161,11 @@ export function unlockPdf(file: File): Promise<File> {
   return post('/api/unlock', pdfBody(file), 'unlocked.pdf')
 }
 
-/** Generate the exact PDF shown in the stamp preview and later downloaded. */
-export function stampPdf(file: File, settings: StampSettings, signal?: AbortSignal): Promise<File> {
+/** Generate the exact PDF shown in the stamp preview and later downloaded. An image watermark needs `image`. */
+export function stampPdf(file: File, settings: StampSettings, signal?: AbortSignal, image?: File | null): Promise<File> {
   const body = pdfBody(file)
   body.append('settings', JSON.stringify(settings))
+  if (settings.image && image) body.append('image', image)
   return post('/api/stamp', body, 'stamped.pdf', pdfPassword(file), signal)
 }
 
@@ -243,6 +248,82 @@ async function postForJson<T>(path: string, body: FormData, failure: string, sig
     throw new Error(typeof value?.detail === 'string' ? value.detail : `${failure} (HTTP ${response.status}).`)
   }
   return response.json() as Promise<T>
+}
+
+export const verifySignatures = (file: File, signal?: AbortSignal) => inspectPdf<SignatureChecks>('/api/sign/verify', file, signal)
+
+/** Who a .p12/.pfx certificate belongs to, once its password opens it. */
+export function readCertificate(certificate: File, passphrase: string, signal?: AbortSignal): Promise<CertificateInfo> {
+  const body = new FormData()
+  body.append('certificate', certificate)
+  body.append('passphrase', passphrase)
+  return postForJson('/api/certificates/read', body, 'Could not read the certificate', signal)
+}
+
+/** A new self-signed certificate and private key, as a password-protected .p12 file. */
+export async function createCertificate(request: NewCertificate, signal?: AbortSignal): Promise<File> {
+  const body = new FormData()
+  body.append('name', request.name.trim())
+  body.append('email', request.email.trim())
+  body.append('organization', request.organization.trim())
+  body.append('years', String(request.years))
+  body.append('passphrase', request.passphrase)
+  const { file } = await upload('/api/certificates', body, 'certificate.p12', signal)
+  return file
+}
+
+/** Sign with a certificate's private key, appending to the PDF so earlier signatures stay valid. */
+export function signWithCertificate(file: File, certificate: File, passphrase: string, settings: SignSettings, signal?: AbortSignal): Promise<File> {
+  const body = pdfBody(file)
+  body.append('certificate', certificate)
+  body.append('passphrase', passphrase)
+  body.append('settings', JSON.stringify(settings))
+  return post('/api/sign', body, 'signed.pdf', pdfPassword(file), signal)
+}
+
+export const readHiddenData = (file: File, signal?: AbortSignal) => inspectPdf<SanitizeScan>('/api/sanitize/read', file, signal)
+
+/** A copy without the chosen kinds of content, and how much of each there was before and after. */
+export async function sanitizePdf(file: File, remove: readonly SanitizeCategory[], signal?: AbortSignal): Promise<{ file: File; report: SanitizeReport | null }> {
+  const body = pdfBody(file)
+  for (const category of remove) body.append('remove', category)
+  const { file: output, headers } = await upload('/api/sanitize', body, 'clean.pdf', signal)
+  rememberPdfPassword(output, pdfPassword(file))
+  return { file: output, report: parseSanitizeReport(headers.get('x-sanitize-report')) }
+}
+
+export const readAttachments = (file: File, signal?: AbortSignal) => inspectPdf<AttachmentList>('/api/attachments/read', file, signal)
+
+/** One attachment as itself, or every one (when `ids` is empty) in a ZIP. */
+export async function extractAttachments(file: File, ids: readonly string[], signal?: AbortSignal): Promise<File> {
+  const body = pdfBody(file)
+  if (ids.length) body.append('ids', JSON.stringify(ids))
+  const { file: output } = await upload('/api/attachments/extract', body, ids.length === 1 ? 'attachment' : 'attachments.zip', signal)
+  return output
+}
+
+/** Remove the attachments with these IDs, then attach the new files. */
+export function editAttachments(file: File, remove: readonly string[], added: readonly NewAttachment[], signal?: AbortSignal): Promise<File> {
+  const body = pdfBody(file)
+  for (const item of added) body.append('added', item.file)
+  if (added.length) body.append('descriptions', JSON.stringify(added.map((item) => item.description)))
+  if (remove.length) body.append('remove', JSON.stringify(remove))
+  return post('/api/attachments', body, 'attachments.pdf', pdfPassword(file), signal)
+}
+
+/** Several pages per sheet, or a booklet to fold. */
+export function imposePdf(file: File, settings: ImposeSettings, signal?: AbortSignal): Promise<File> {
+  const body = pdfBody(file)
+  body.append('settings', JSON.stringify(settings))
+  return post('/api/impose', body, settings.mode === 'booklet' ? 'booklet.pdf' : 'layout.pdf', pdfPassword(file), signal)
+}
+
+/** Tables in the text of the chosen pages (`pages` like "1-3, 5"; empty for all). */
+export function findTables(file: File, pages: string, mode: TableMode, signal?: AbortSignal): Promise<TableScan> {
+  const body = pdfBody(file)
+  body.append('pages', pages)
+  body.append('mode', mode)
+  return postForJson('/api/tables', body, 'Could not look for tables', signal)
 }
 
 /** The worksheets in an .xlsx or .xlsm workbook and the one it opens on. */

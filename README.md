@@ -1,6 +1,6 @@
 # pdfer
 
-Merge, split, organize, compare, search, OCR, edit, compress and protect PDFs, convert Word, Excel, PowerPoint, PNG and JPG files to PDF, view Excel and CSV files, convert Excel workbooks to CSV and back, write and preview Markdown, export text or PDF pages as images, compress, resize, crop, rotate, convert and adjust photos, see and remove what they record, or crop a passport photo, on your own computer.
+Merge, split, organize, print as booklets or several pages per sheet, compare, search, OCR, edit, compress, clean, protect and digitally sign PDFs, manage their attachments, extract their tables to Excel or CSV, convert Word, Excel, PowerPoint, PNG and JPG files to PDF, view Excel and CSV files, convert Excel workbooks to CSV and back, write and preview Markdown, export text or PDF pages as images, compress, resize, crop, rotate, convert and adjust photos, see and remove what they record, or crop a passport photo, on your own computer.
 Nothing is uploaded anywhere: the backend listens on `127.0.0.1` only.
 
 ## Desktop app
@@ -52,7 +52,8 @@ and signature images, sizes, positions and page assignments in Signatures.
 Projects also keep form answers and the flatten option; new form fields and
 existing fields marked for deletion; redaction areas and output resolution;
 bookmark titles, hierarchy and destinations; metadata edit/clear choices; and
-page number and watermark settings, including disabled features and page ranges.
+page number and watermark settings, including image watermark pictures,
+disabled features and page ranges.
 The current page is restored in these tools. Incomplete inputs, such as empty
 bookmark titles or unfinished numeric settings, are saved too; they must be
 corrected before exporting the PDF. Opening or browsing a PDF alone does not
@@ -226,6 +227,35 @@ order, selection or settings clears the old preview. Preview generation
 can be cancelled, and protected inputs keep their opening password.
 **Reset all changes** restores the original page order, rotation and size.
 
+### Booklets and pages per sheet
+
+**Booklet & N-up** under **Pages & document** lays a PDF out for printing.
+**Pages per sheet** puts 2, 4, 6, 8, 9 or 16 pages on each sheet, in rows
+(**Across, then down**) or columns (**Down, then across**); for right-to-left
+languages, rows can start on the right. **Automatic** orientation picks the
+portrait or landscape sheet and grid that show the pages largest, so two
+portrait pages sit side by side on a landscape sheet. **Fill each sheet with
+copies of one page** repeats each page across its own sheet, for cards and
+handouts to cut apart.
+
+**Booklet** arranges pages two to a side for saddle stitching: print the PDF
+double-sided, fold the whole stack in half and staple along the fold. Blank
+pages are added at the end to reach a multiple of four, and the tool says how
+many sheets of paper you need and what goes on the first one. Bind on the left
+edge, or on the right for right-to-left languages. Most printers flip
+landscape sheets on the short edge; if yours only flips on the long edge,
+choose that so every back side is turned the right way up.
+
+Choose the paper (the first page's size by default, or A5, A4, A3, Letter,
+Legal or Tabloid), the margin around each sheet and the gap between pages (or
+at the fold) in millimetres, and optionally a thin border around each page.
+Leave **Pages** empty for every page, or enter them in the order to print;
+pages entered twice print twice. Each page is scaled to fit its space and
+centred, upright as it is displayed, and clipped to its crop box. Text and
+vector drawings are kept, not rasterized. Comments and filled form fields are
+drawn into the pages, while links and form fields don't carry over. Preview
+the sheets before downloading; protected PDFs keep their password.
+
 ### Fill PDF forms
 
 Use **Fill forms** to edit existing standard AcroForm fields: single-line
@@ -334,7 +364,7 @@ supported metadata editing/copying and DocumentInfo conversion APIs.
 and DocumentInfo dictionary, including custom fields and the read-only fields.
 **Reset changes** cancels this choice. This is not a complete privacy scrub:
 comments, attachments, page/image metadata, and other hidden content elsewhere
-in the PDF remain. Malformed or unsupported document metadata disables ordinary
+in the PDF remain; **Remove hidden data** removes those. Malformed or unsupported document metadata disables ordinary
 edits to avoid silent repair/data loss; explicit document clearing is still
 available. Unsupported structured values and ambiguous language alternatives
 are rejected before editing. Unreadable metadata is labeled **Unavailable**,
@@ -350,6 +380,53 @@ setting are preserved, including PDFs that open with an empty user password.
 As with other PDF rewrites, existing cryptographic signatures are
 not preserved as valid signatures. All processing stays local; this tool needs
 no new dependency or cloud service.
+
+### Attachments
+
+**Attachments** under **Pages & document** lists the files embedded in a PDF:
+those attached to the document, which PDF readers show in an attachments
+panel, and those inside file-attachment comments on a page. Each shows its
+name, size, description, where it is and when it was last changed. Press
+**Download** to save one file as it was attached, or **Download all as ZIP**.
+Attachments can be any kind of file, including programs, so open only those
+you trust. A file spec that points outside the PDF is listed but can't be saved.
+
+Mark attachments to **Remove**, or **Choose files to attach** (any type, up to
+100 MB each and 250 MB at a time) with an optional description. New files are
+attached to the document; a name already in use gets a number, like
+`budget (2).xlsx`. Removing an attachment comment also removes its pop-up note.
+Preview the changed PDF before downloading. Pages, comments, form fields and
+the original encryption, passwords and permissions are kept.
+
+### Remove hidden data
+
+**Remove hidden data** under **Export & finish** shows what a PDF carries
+besides its pages, then saves a copy without the kinds you choose:
+
+- **Scripts and automatic actions**: document JavaScript, scripts that run when
+  the file, a page or a field is opened or changed, and XFA form data
+- **Actions that open files or send data**: launching programs, opening other
+  files, and submitting or importing form data
+- **Attached files**: embedded files, file-attachment comments, and associated
+  files such as invoice XML
+- **Metadata and private app data**: document properties and XMP, metadata on
+  pages and images, page thumbnails, and editing apps' private data
+- **Web links**: link areas and bookmarks that open websites; the text stays
+- **Comments and markup**: notes, highlights, drawings and stamps added as
+  comments, with their pop-up notes
+
+The first four are chosen by default. Each line says how many were found;
+attachment names are listed. After cleaning, the tool reports what was
+removed and what is still in the copy. Internal links, bookmarks that go to
+a page, and form fields stay. Removing scripts can stop fields from
+formatting or calculating.
+
+The copy is written from scratch, so earlier versions kept inside the file by
+incremental saves, and objects nothing refers to, are left out too. Page
+content is not changed: text hidden behind images, white text or content
+outside the crop box remains. Use **Redact** to remove content from the
+pages themselves. Existing digital signatures become invalid. Protected PDFs
+keep their encryption, passwords and permissions.
 
 ### Permanent redaction
 
@@ -651,6 +728,59 @@ response headers. Imports are limited to PNG/JPEG files under 10 MB and
 16 million pixels; saved images are normalized to PNG, at most 1600 pixels
 on the longest side, with source metadata removed.
 
+Signature images show who signed but don't protect the document. For that,
+use **Sign with certificate**.
+
+### Certificate signatures
+
+**Sign with certificate** adds a cryptographic digital signature, which PDF
+readers such as Adobe Acrobat use to show that the document hasn't changed
+since it was signed. Opening a PDF first lists the signatures it already has
+and what each covers:
+
+- **Valid: unchanged since signing** when nothing was added afterwards
+- **Valid: later signatures or form entries were added** when the later
+  changes are the kind signatures allow
+- **Valid, but comments were added after signing**
+- **Valid for an earlier version** when other content changed later; the
+  signed version is intact, but the changes aren't covered
+- **Invalid** when the signed content itself was altered
+
+pdfer doesn't check certificates against trusted authorities or look up
+revocation, so it reports that the signer's identity isn't confirmed.
+
+To sign, choose your certificate, a `.p12` or `.pfx` file that holds the
+certificate and its private key, and enter its password. pdfer shows whose
+certificate it is, who issued it, and until when it is valid, and refuses
+expired certificates and those not allowed to sign. Without a certificate,
+**Create one on this computer** makes a self-signed one from your name and,
+optionally, email and organization, valid for 1–10 years and protected by a
+password of at least 8 characters. Download it to sign again later, and keep
+it and its password safe: anyone with both can sign as you. PDF readers
+confirm that a document signed this way is unchanged, but say the signer's
+identity can't be verified unless the reader is set to trust your certificate.
+Certificates from a provider on Adobe's or the EU's trusted lists are
+recognized automatically.
+
+Optionally add a reason, location and contact. **Show the signature on a
+page** draws a stamp at a corner of the page you choose (the last page by
+default) saying who signed and when, with the reason and location, and
+optionally one of your saved signature images beside it. The stamp reads
+upright on rotated pages. Untick it for an invisible signature.
+**Certify the document and allow no further changes** is available for the
+first signature only; readers then report any later change, including
+another signature, as not allowed.
+
+Signing appends to the PDF, so the original bytes and earlier signatures stay
+as they were. The result shows the signatures in the signed copy and its
+pages before **Download PDF**. Sign last: changing the PDF in another pdfer
+tool afterwards rewrites it and breaks every signature, while filling in forms
+or adding signatures in a PDF reader keeps them valid. Password-protected
+PDFs stay protected. Signatures use SHA-256 in the PAdES format. The signing
+time comes from this computer's clock; nothing is sent to a timestamp,
+revocation or certificate service. Certificates and their passwords are
+used for the request and not stored.
+
 ### PDF compression and target sizes
 
 Drop or choose several PDFs in **Compress**, then choose Light, Balanced or
@@ -888,6 +1018,38 @@ total, 50 files, and Excel's limits of 1,048,576 rows, 16,384 columns and
 32,767 characters per cell. Cancelling stops the conversion. Results can be
 opened in the other tool, and a new workbook in **Excel to PDF**.
 
+### Extract tables from PDFs
+
+Under **Spreadsheets**, **PDF tables** finds tables in a PDF's text and saves
+them as an Excel workbook or as CSV. Choose **Ruled tables** for tables drawn
+with cell borders, or **Tables without lines** for columns lined up by spacing,
+as on many statements and reports. Leave **Pages** empty to look at every page,
+or enter ranges such as `2-5, 9`; up to 200 pages are searched at a time.
+
+Each table found is listed by page and position with its size, a preview of
+its first rows, and its outline on a page thumbnail. All start selected; untick
+the ones you don't want. Rows and columns that are empty throughout are left
+out, as are single-column "tables", which are usually boxed paragraphs.
+
+**Excel workbook** puts each table on its own sheet, named like
+`Page 3 table 1`, through the same converter as **CSV to Excel**: numbers and
+ISO dates become values Excel can calculate with unless you untick that
+option, while identifiers with leading zeros stay text. A workbook takes up to
+50 tables. **CSV** saves one table as a CSV file and several as a ZIP with one
+CSV per table; the UTF-8 marker for Excel is on by default.
+
+**Combine the selected tables into one** joins tables that continue over
+several pages into a single sheet or CSV. When **The first row holds column
+names** is on, a later table that starts with the same header row has that
+row dropped, so the header appears once.
+
+Tables are read from the PDF's text, so scanned pages have nothing to find.
+Pages without any text are listed with **Open in OCR**; recognize their text,
+then look for tables in the searchable copy. Protected PDFs are read with the
+password you opened them with, and the tables are saved without one. Merged
+cells are split across the cells they cover, and cells spanning several lines
+keep their line breaks. Check the preview before relying on the result.
+
 ### Markdown editor
 
 **Markdown editor**, under **Text**, opens a `.md` or `.markdown` file, or
@@ -1002,7 +1164,8 @@ cancels any preview still being built. Nothing downloads automatically.
 
 ### Page numbers and watermarks
 
-Use **Numbers & watermarks** to apply page numbers, a text watermark, or both.
+Use **Numbers & watermarks** to apply page numbers, a text watermark, an image
+watermark, or any combination.
 Select pages with ranges or thumbnails; overlapping ranges mark each page
 once, in document order. Every original page remains in the output.
 
@@ -1014,6 +1177,18 @@ opacity from 1–100%, and rotation from −180° to 180° (negative angles rise
 from left to right). Each feature has its own font, size, color and margin.
 Sizes and margins are physical points (72 points per inch); text scales down
 to fit the page, including rotation, inside the chosen margins.
+
+**Image watermark** places a PNG or JPEG, such as a logo, a seal or a
+"Confidential" stamp, on the selected pages. Choose the picture, or drop one
+on the window while a PDF is open. A PNG with a transparent background works
+best. Choose one of the nine positions, its width as a percentage of each
+page's width (the height follows the picture's proportions), a margin, its
+opacity (30% by default) and a rotation. A picture that would cross the
+margins is scaled down to fit, so the same settings suit pages of different
+sizes. Pictures up to 20 MB and 40 million pixels are accepted; a photo's
+EXIF orientation is followed. The picture is stored in the PDF once,
+whatever the number of pages it appears on. When several marks are enabled,
+the image is drawn first, then the text watermark, then page numbers.
 
 Press **Preview changes** to generate and inspect the actual output PDF.
 Use the preview's page selector or Previous/Next buttons to review marked
@@ -1081,15 +1256,20 @@ sync with `backend/uv.lock` automatically.
 ## Layout
 
 ```
-backend/                 Python 3.14, FastAPI, pikepdf, Pillow, img2pdf, fontTools, openpyxl
+backend/                 Python 3.14, FastAPI, pikepdf, Pillow, img2pdf, fontTools, openpyxl, pdfplumber, pyHanko
   src/pdfer/core.py      merge / split / organize / edit / compress (PDFs and images) / images / photo / spec parsing, no web code
   src/pdfer/fonts.py     the embedded fonts for text edits: registry, subsetting, PDF font objects
   src/pdfer/signatures.py local persistent signature-image library
+  src/pdfer/certsign.py  certificate signatures with pyHanko: self-signed certificates, signing, offline checking
   src/pdfer/forms.py     canonical AcroForm values, widget appearances and flattening
+  src/pdfer/imposition.py pages per sheet (N-up) and saddle-stitched booklets with form XObjects
   src/pdfer/bookmarks.py outline reading/editing with preserved destinations
   src/pdfer/metadata.py  targeted XMP/DocumentInfo edits and explicit document-metadata clearing
   src/pdfer/redactions.py image-only PDF rebuilding from masked pixels
+  src/pdfer/sanitize.py  finding and removing scripts, actions, links, attachments, comments and metadata
+  src/pdfer/attachments.py listing, extracting, adding and removing embedded files
   src/pdfer/spreadsheets.py Excel ↔ CSV with openpyxl, and sheets as cells for the viewer
+  src/pdfer/tables.py    tables in a PDF's text layer with pdfplumber
   src/pdfer/photos.py    one photo pipeline (turn, flip, crop, resize, adjust, encode), lossless metadata removal, and what a photo records
   src/pdfer/number_formats.py Excel number and date formats, for showing cells as Excel does
   src/pdfer/ocr.py       local OCR process dispatch, rotation and invisible text-layer assembly
@@ -1100,7 +1280,7 @@ backend/                 Python 3.14, FastAPI, pikepdf, Pillow, img2pdf, fontToo
   src/pdfer/api.py       HTTP endpoints; also serves frontend/dist if built
   tests/
 frontend/                Vite, React, TypeScript, Tailwind
-  src/components/        MergeTool, SplitTool, OrganizeTool (+ PdfCropEditor), BookmarksTool, MetadataTool, FormsTool, RedactTool (+ RedactionPage), PdfToolPreview, TextTool (+ TextPage), CompareTool (+ ComparePreview), WorkflowTool (+ WorkflowSteps, WorkflowResults), ProjectsPanel, ProjectControls, EditTool (+ EditPage, CopySourcePane; also the Copy between PDFs tab), SignatureTool (+ SignatureCreator), StampTool (+ DocumentPreview), CompressTool, PdfImagesTool, PasswordTool (+ PdfPasswordDialog), ImagesTool, SheetViewTool (+ SheetGrid), MarkdownTool, ExcelCsvTool, CsvExcelTool, PhotoResizeTool, PhotoCropTool (+ CropBox), PhotoRotateTool, PhotoConvertTool, PhotoAdjustTool, PhotoInfoTool (sharing PhotoItems), PhotoTool (+ PhotoCropper), Dropzone, PageThumbnail, ResultCard
+  src/components/        MergeTool, SplitTool, OrganizeTool (+ PdfCropEditor), ImposeTool, BookmarksTool, MetadataTool, AttachmentsTool, SanitizeTool, FormsTool, RedactTool (+ RedactionPage), PdfToolPreview, TextTool (+ TextPage), CompareTool (+ ComparePreview), WorkflowTool (+ WorkflowSteps, WorkflowResults), ProjectsPanel, ProjectControls, EditTool (+ EditPage, CopySourcePane; also the Copy between PDFs tab), SignatureTool (+ SignatureCreator), DigitalSignTool, StampTool (+ DocumentPreview), CompressTool, PdfImagesTool, TablesTool, PasswordTool (+ PdfPasswordDialog), ImagesTool, SheetViewTool (+ SheetGrid), MarkdownTool, ExcelCsvTool, CsvExcelTool, PhotoResizeTool, PhotoCropTool (+ CropBox), PhotoRotateTool, PhotoConvertTool, PhotoAdjustTool, PhotoInfoTool (sharing PhotoItems), PhotoTool (+ PhotoCropper), Dropzone, PageThumbnail, ResultCard
   src/lib/               API client, workflow presets and sequential batch runner, the tool list and passing results between tools, pdf.js previews, text extraction/search and image export, ZIP packaging, range helpers, edit elements and geometry, fonts, passport photo sizes and crop geometry, the photo edit spec with its resize plan and orientation algebra, crop-box geometry, and Pillow's enhancement maths for previews
   src/lib/projects.ts    versioned local project snapshots and atomic IndexedDB storage
   src/lib/markdown.ts    safe Markdown rendering with micromark, toolbar edits, task ticking and drafts
@@ -1135,6 +1315,7 @@ separate. Results are packaged locally with `fflate` after every file succeeds.
 | `POST /api/merge` | `files` (2 or more, in order), optional `passwords` | `merged.pdf` |
 | `POST /api/split` | `file`, `mode`, `ranges`, optional `password` | a PDF, or a zip if there are several outputs |
 | `POST /api/organize` | `file`, `pages`, optional `layout` (JSON), optional `password` | `<name>_organized.pdf`, used for preview and download |
+| `POST /api/impose` | `file`, `settings` (JSON: `mode` `nup` or `booklet`; `perSheet` 2, 4, 6, 8, 9 or 16; `paper` `source`, `a5`, `a4`, `a3`, `letter`, `legal` or `tabloid`; `orientation` `auto`, `portrait` or `landscape`; `order` `across` or `down`; `rtl`, `borders`, `repeat`, `longEdge` booleans; `margin` and `gap` in mm, 0–50; `pages` ranges, default every page), optional `password` | `<name>_<n>up.pdf` or `<name>_booklet.pdf` |
 | `POST /api/forms/read` | `file`, optional `password` | field IDs, values, types, options, page locations and read-only/signature status |
 | `POST /api/forms/fill` | `file`, `values` (JSON object keyed by field ID), optional `flatten` (default false), optional `password` | `<name>_filled.pdf` |
 | `POST /api/forms/create` | `file`, `fields` (JSON array of new fields, may be empty when removing), optional `remove` (JSON array of field IDs to delete), optional `password` | `<name>_form.pdf` |
@@ -1142,6 +1323,15 @@ separate. Results are packaged locally with `fflate` after every file succeeds.
 | `POST /api/bookmarks` | `file`, `entries` (JSON array), optional `password` | `<name>_bookmarks.pdf` |
 | `POST /api/metadata/read` | `file`, optional `password` | XMP and DocumentInfo values, conflicts, read-only fields, store presence and editability warnings |
 | `POST /api/metadata` | `file`, optional `changes` (JSON object: omitted field = keep, string = edit, null = clear), `clear` (default false), `password` | `<name>_metadata.pdf`; `clear=true` removes both document metadata stores and cannot be combined with field edits |
+| `POST /api/sanitize/read` | `file`, optional `password` | JSON: `counts` of `scripts`, `external`, `links`, `attachments`, `comments` and `metadata`, and the `attachments` names |
+| `POST /api/sanitize` | `file`, `remove` (repeated: any of `scripts`, `external`, `links`, `attachments`, `comments`, `metadata`), optional `password` | `<name>_clean.pdf`, with `X-Sanitize-Report` JSON giving the `before` and `after` counts |
+| `POST /api/attachments/read` | `file`, optional `password` | JSON: `attachments`, each with `id` (`doc:<n>` or `page:<page>:<n>`), `name`, `description`, `page` (null for document attachments), `size`, `readable`, `mimeType`, `created` and `modified` |
+| `POST /api/attachments/extract` | `file`, optional `ids` (JSON list; default every attachment), `password` | one attachment as itself, or `<name>_attachments.zip` |
+| `POST /api/attachments` | `file`, optional `added` (files), `descriptions` (JSON list, one per added file), `remove` (JSON list of IDs), `password` | `<name>_attachments.pdf` |
+| `POST /api/certificates` | `name`, `passphrase` (8–128 characters), optional `email`, `organization`, `years` (1, 2, 3, 5 or 10; default 3) | `<name>.p12`: a new self-signed RSA-3072 signing certificate and its private key, protected by `passphrase` |
+| `POST /api/certificates/read` | `certificate` (`.p12`/`.pfx`), `passphrase` | JSON: `name`, `email`, `organization`, `issuer`, `selfSigned`, `validFrom`, `validUntil`, `expired`, `notYetValid`, `canSign` |
+| `POST /api/sign` | `file`, `certificate`, `passphrase`, optional `settings` (JSON: `reason`, `location`, `contact`, `certify`, and `visible` as `{page, position, image}` with `position` `bottom-right`, `bottom-left`, `top-right` or `top-left` and `image` a saved signature ID or null; omit `visible` for an invisible signature), `password` | `<name>_signed.pdf`, signed in an incremental update; requires the local app origin |
+| `POST /api/sign/verify` | `file`, optional `password` | JSON: `signatures`, oldest first, each with `field`, signer details as above, `signedAt`, `reason`, `location`, `certified`, `intact`, `wholeFile`, `changes` (`none`, `form-filling`, `annotations`, `other`), `allowed`, `trusted` and `error` |
 | `POST /api/redact` | `pages` (already-masked PNG images), `sizes` (JSON array of physical width/height in points), optional output `password` | a new image-only PDF; the browser names it `<name>_redacted.pdf` |
 | `POST /api/edit` | `file`, `edits`, `images` (0 or more), `sources` (0 or more PDFs regions copy from) with optional `source_passwords` (a JSON list, one per source), optional `password` | `<name>_edited.pdf` |
 | `GET /api/signatures` | | metadata for locally saved signature images |
@@ -1149,7 +1339,7 @@ separate. Results are packaged locally with `fflate` after every file succeeds.
 | `POST /api/signatures` | `file` (prepared PNG), `name` | saved signature metadata |
 | `GET /api/signatures/<id>/image` | | saved PNG |
 | `DELETE /api/signatures/<id>` | | removes the library entry |
-| `POST /api/stamp` | `file`, `settings` (JSON), optional `password` | `<name>_stamped.pdf`, used for both preview and download |
+| `POST /api/stamp` | `file`, `settings` (JSON), optional `password`, `image` (PNG or JPEG, required when `settings.image` is set) | `<name>_stamped.pdf`, used for both preview and download |
 | `POST /api/protect` | `file`, `new_password`, optional `password` for the source | `<name>_protected.pdf` |
 | `POST /api/unlock` | `file`, optional `password` | `<name>_unlocked.pdf` |
 | `GET /api/fonts` | | JSON: each family's embedded fonts in fallback order, and the code points they cover |
@@ -1159,6 +1349,7 @@ separate. Results are packaged locally with `fflate` after every file succeeds.
 | `POST /api/images` | `files` (JPEG or PNG, 1 or more, in order), optional `paper`, `orientation`, `margin_mm`, `fit` | `images.pdf`, one page per image; the same file is previewed and downloaded |
 | `GET /api/office/status` | | JSON: `available`, `message`; checks the local LibreOffice installation |
 | `POST /api/office` | `file`, `kind` (`word`, `excel`, `powerpoint`) | `<name>.pdf`; converts one matching Office document locally |
+| `POST /api/tables` | `file`, optional `pages` (ranges like `1-3, 5`; default every page, at most 200), `mode` (`lines` or `text`; default `lines`), `password` | JSON: `pages` (the PDF's page count), `searched` (page numbers, in the order given), `noText` (searched pages without text), and `tables`, each with `page`, `index` on that page, `bbox` (`[left, top, right, bottom]` in points from the displayed page's top-left corner), `pageSize` and `rows` of text cells |
 | `POST /api/spreadsheets/sheets` | `file` (`.xlsx` or `.xlsm`) | JSON: `sheets` (each `name` and `hidden`) and the `active` sheet index; chart sheets are left out |
 | `POST /api/spreadsheets/view` | `file` (`.xlsx`, `.xlsm`, `.csv` or `.tsv`), optional `sheet` (index; default the sheet the workbook opens on), `delimiter` (`auto`, `comma`, `semicolon`, `tab`; CSV only) | JSON: `sheets`, `sheet`, `rows` (each cell null, text, or `[shown text, "n"\|"b"\|"e"]` for numbers and dates, logical values and errors), `columns`, `truncated`, `formulas` and `values` as `[row, column, text]`, and `csv` (`delimiter`, `encoding`) for CSV files |
 | `POST /api/spreadsheets/csv` | `file`, optional `sheet` (`active`, `all` or a sheet index; default `active`), `delimiter` (`comma`, `semicolon`, `tab`), `bom` (default true) | `<name>.csv` (or `<name>_<sheet>.csv` from a workbook with several sheets), or `<name>_sheets.zip` for `all`; `X-Spreadsheet-Summary` JSON gives each sheet's `name`, `rows`, `columns` and the count of formulas saved without a result (`uncalculated`) |
@@ -1180,8 +1371,9 @@ Passwords are sent as form fields to the local backend. Downloads use
 margins and fitting apply to A4/Letter; `paper=image` keeps the image's own
 size. Calls that only provide `files` retain the original sizing behavior.
 
-`/api/stamp` takes `settings` with `pages` (a range string), `numbers` and
-`watermark` (either object may be `null`; at least one must be enabled).
+`/api/stamp` takes `settings` with `pages` (a range string), `numbers`,
+`watermark` and `image` (each may be `null` or left out; at least one must be
+enabled).
 Both objects contain `position`, `size`, `margin`, `color` and `family`
 (`sans`, `serif`, `mono`). Numbers add `start`, `mode` (`document` or
 `selected`) and `format` (`number`, `page`, `of-total`, `page-of-total`).
@@ -1191,6 +1383,9 @@ and clockwise `rotation` (−180 to 180). Positions are `top-left`,
 watermarks also accept `middle-left`, `center` and `middle-right`.
 Number sizes are 6–72 points, watermark sizes 6–200 points, and margins
 0–144 points. Margins that leave no room on a selected page are rejected.
+`image` has `position` (any of the nine), `width` (1–100, a percentage of the
+displayed page width), `margin` (0–144 points), `opacity` (0.01–1) and
+clockwise `rotation` (−180 to 180), and draws the uploaded `image` file.
 
 `mode` is one of:
 

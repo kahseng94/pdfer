@@ -21,7 +21,20 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from pdfer import bookmarks, core, fonts, forms, metadata, ocr, office, photos, redactions, signatures, spreadsheets
+from pdfer import attachments, bookmarks, core, fonts, forms, imposition, metadata, ocr, office, photos, redactions, sanitize, signatures, spreadsheets
+
+# pdfplumber and pyHanko take a while to import; load them on first use so the app starts quickly.
+
+
+def _tables():
+    from pdfer import tables
+    return tables
+
+
+def _certsign():
+    from pdfer import certsign
+    return certsign
+
 
 FRONTEND_DIST = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 
@@ -128,6 +141,95 @@ def read_metadata(file: UploadFile, password: Annotated[str, Form()] = "") -> Re
 @app.post("/api/metadata")
 def write_metadata(file: UploadFile, changes: Annotated[str, Form()] = "{}", clear: Annotated[bool, Form()] = False, password: Annotated[str, Form()] = "") -> Response:
     return _download(metadata.write(file.file.read(), changes, clear, file.filename or "document.pdf", password), f"{_stem(file.filename)}_metadata.pdf", "application/pdf")
+
+
+@app.post("/api/sanitize/read")
+def read_sanitize(file: UploadFile, password: Annotated[str, Form()] = "") -> Response:
+    """How much of each removable kind of content the PDF holds; see `sanitize.scan`."""
+    return JSONResponse(sanitize.inspect(file.file.read(), file.filename or "document.pdf", password), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/sanitize")
+def sanitize_pdf(file: UploadFile, remove: Annotated[list[str], Form()], password: Annotated[str, Form()] = "") -> Response:
+    """A copy without the chosen kinds of content; `X-Sanitize-Report` gives the counts before and after."""
+    out, report = sanitize.sanitize(file.file.read(), sanitize.parse_remove(remove), file.filename or "document.pdf", password)
+    res = _download(out, f"{_stem(file.filename)}_clean.pdf", "application/pdf")
+    res.headers["X-Sanitize-Report"] = json.dumps(report)
+    return res
+
+
+@app.post("/api/attachments/read")
+def read_attachments(file: UploadFile, password: Annotated[str, Form()] = "") -> Response:
+    return JSONResponse(attachments.read(file.file.read(), file.filename or "document.pdf", password), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/attachments/extract")
+def extract_attachments(file: UploadFile, ids: Annotated[str, Form()] = "", password: Annotated[str, Form()] = "") -> Response:
+    """One attachment as itself, or several (all when `ids` is empty) in a ZIP."""
+    wanted = attachments.parse_ids(ids) or None
+    files = attachments.extract(file.file.read(), wanted, file.filename or "document.pdf", password)
+    if wanted is not None and len(files) == 1:
+        return _download(files[0][1], files[0][0], "application/octet-stream")
+    return _download(_zip(files), f"{_stem(file.filename)}_attachments.zip", "application/zip")
+
+
+@app.post("/api/attachments")
+def edit_attachments(
+    file: UploadFile,
+    added: Annotated[list[UploadFile] | None, File()] = None,
+    descriptions: Annotated[str, Form()] = "",
+    remove: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+) -> Response:
+    """Remove the attachments whose IDs are in `remove` (JSON list), then attach `added` with `descriptions` (JSON list)."""
+    uploads = added or []
+    if len(uploads) > attachments.MAX_ADDED_FILES:
+        raise core.PdfToolError(f"Attach at most {attachments.MAX_ADDED_FILES} files at a time.")
+    notes = attachments.parse_descriptions(descriptions, len(uploads))
+    new, total = [], 0
+    for upload, note in zip(uploads, notes, strict=True):
+        contents = upload.file.read(attachments.MAX_FILE_BYTES + 1)
+        total += len(contents)
+        if len(contents) > attachments.MAX_FILE_BYTES or total > attachments.MAX_ADDED_BYTES:
+            raise core.PdfToolError("Each attached file must be 100 MB or smaller, and 250 MB in total.")
+        new.append((_upload_name(upload, "attachment"), contents, note))
+    out = attachments.edit(file.file.read(), attachments.parse_ids(remove), new, file.filename or "document.pdf", password)
+    return _download(out, f"{_stem(file.filename)}_attachments.pdf", "application/pdf")
+
+
+@app.post("/api/certificates")
+def create_certificate(
+    name: Annotated[str, Form()], passphrase: Annotated[str, Form()],
+    email: Annotated[str, Form()] = "", organization: Annotated[str, Form()] = "", years: Annotated[int, Form()] = 3,
+) -> Response:
+    """A new self-signed signing certificate with its private key, as a .p12 file protected by `passphrase`."""
+    data = _certsign().create_certificate(name, email, organization, years, passphrase)
+    return _download(data, f"{attachments.safe_name(name.strip(), 'certificate')}.p12", "application/x-pkcs12")
+
+
+@app.post("/api/certificates/read")
+def read_certificate(certificate: UploadFile, passphrase: Annotated[str, Form()] = "") -> Response:
+    certsign = _certsign()
+    info = certsign.certificate_info(certificate.file.read(certsign.MAX_CERTIFICATE_BYTES + 1), passphrase)
+    return JSONResponse(info, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/sign")
+def sign_pdf(
+    request: Request, file: UploadFile, certificate: UploadFile,
+    passphrase: Annotated[str, Form()] = "", settings: Annotated[str, Form()] = "{}", password: Annotated[str, Form()] = "",
+) -> Response:
+    """Sign with the certificate's key; a visible signature may show a saved signature image."""
+    _signature_access(request)
+    certsign = _certsign()
+    out = certsign.sign(file.file.read(), certificate.file.read(certsign.MAX_CERTIFICATE_BYTES + 1), passphrase, settings,
+                        file.filename or "document.pdf", password)
+    return _download(out, f"{_stem(file.filename)}_signed.pdf", "application/pdf")
+
+
+@app.post("/api/sign/verify")
+def verify_signatures(file: UploadFile, password: Annotated[str, Form()] = "") -> Response:
+    return JSONResponse(_certsign().verify(file.file.read(), file.filename or "document.pdf", password), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/redact")
@@ -319,11 +421,21 @@ def _password_list(raw: str, count: int) -> list[str]:
 
 
 @app.post("/api/stamp")
-def stamp(file: UploadFile, settings: Annotated[str, Form()], password: Annotated[str, Form()] = "") -> Response:
-    """Add page numbers and/or a text watermark; the result is also the preview."""
+def stamp(file: UploadFile, settings: Annotated[str, Form()], password: Annotated[str, Form()] = "", image: UploadFile | None = None) -> Response:
+    """Add page numbers, a text watermark and/or an image watermark (`image`); the result is also the preview."""
     name = file.filename or "document.pdf"
-    out = core.stamp(file.file.read(), settings, name, password)
+    picture = image.file.read(core.MAX_WATERMARK_IMAGE_BYTES + 1) if image is not None else None
+    out = core.stamp(file.file.read(), settings, name, password, picture, _upload_name(image, "image") if image is not None else "image")
     return _download(out, f"{_stem(file.filename)}_stamped.pdf", "application/pdf")
+
+
+@app.post("/api/impose")
+def impose(file: UploadFile, settings: Annotated[str, Form()], password: Annotated[str, Form()] = "") -> Response:
+    """Several pages per sheet, or a booklet; see `imposition.parse` for `settings`."""
+    layout = imposition.parse(settings)
+    suffix = "booklet" if layout.mode == "booklet" else f"{layout.per_sheet}up"
+    out = imposition.impose(file.file.read(), settings, file.filename or "document.pdf", password)
+    return _download(out, f"{_stem(file.filename)}_{suffix}.pdf", "application/pdf")
 
 
 @app.get("/api/fonts")
@@ -388,6 +500,21 @@ async def _cancellable(request: Request, work, /, *args, **kwargs):
         cancelled.set()
         if not task.done():
             task.add_done_callback(lambda done: None if done.cancelled() else done.exception())
+
+
+@app.post("/api/tables")
+async def find_tables(
+    request: Request, file: UploadFile,
+    pages: Annotated[str, Form()] = "",
+    mode: Annotated[Literal["lines", "text"], Form()] = "lines",
+    password: Annotated[str, Form()] = "",
+) -> Response:
+    """The tables on the chosen pages of a PDF as JSON text cells. See `tables.find` for the shape."""
+    data = await file.read()
+    result = await _cancellable(request, _tables().find, data, _upload_name(file, "document.pdf"), password, pages, mode)
+    if result is None:
+        return Response(status_code=499)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/spreadsheets/sheets")

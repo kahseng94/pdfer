@@ -179,3 +179,134 @@ def test_stamp_api_rejects_wrong_password():
     response = TestClient(app).post("/api/stamp", files={"file": ("private.pdf", make_pdf([612], password="secret"), "application/pdf")}, data={"settings": settings("1"), "password": "wrong"})
     assert response.status_code == 400
     assert "incorrect" in response.json()["detail"]
+
+
+# --- Image watermarks -----------------------------------------------------------
+
+IMAGE = dict(position="center", margin=24, width=50, opacity=1, rotation=0)
+
+
+def logo(width=200, height=100, fmt="PNG", color=(0, 0, 255, 255), exif_orientation=None) -> bytes:
+    """A solid picture; PNGs keep a transparent left quarter."""
+    from PIL import Image
+    image = Image.new("RGBA", (width, height), color)
+    if fmt == "PNG":
+        image.paste((0, 0, 0, 0), (0, 0, width // 4, height))
+    else:
+        image = image.convert("RGB")
+    out = BytesIO()
+    if exif_orientation:
+        exif = Image.Exif()
+        exif[0x0112] = exif_orientation
+        image.save(out, fmt, exif=exif)
+    else:
+        image.save(out, fmt)
+    return out.getvalue()
+
+
+def image_settings(pages="1", **image):
+    return json.dumps(dict(pages=pages, numbers=None, watermark=None, image={**IMAGE, **image}))
+
+
+def render(data, page=0):
+    import pypdfium2 as pdfium
+    return pdfium.PdfDocument(data)[page].render(scale=1).to_pil().convert("RGB")
+
+
+def blue_box(data, page=0):
+    image = render(data, page)
+    mask = image.point(lambda v: 255 if v > 200 else 0).split()[2]
+    red = image.split()[0].point(lambda v: 255 if v < 60 else 0)
+    from PIL import ImageChops
+    return ImageChops.multiply(mask, red).getbbox()
+
+
+def test_image_watermark_is_centred_at_the_chosen_width():
+    out = core.stamp(make_pdf([612]), image_settings(), image=logo())
+    # make_pdf pages are 200 pt tall: half the width (306 pt) would be 153 pt tall, so it scales to fit within 24 pt margins.
+    left, top, right, bottom = blue_box(out)
+    assert bottom - top == pytest.approx(200 - 48, abs=2)
+    # The transparent left quarter shows the page; the blue part is the right three quarters.
+    assert right - left == pytest.approx((200 - 48) * 2 * 0.75, abs=3)
+    assert (left + right) / 2 == pytest.approx(306 + (200 - 48) * 2 / 8, abs=3)
+
+
+@pytest.mark.parametrize(("position", "corner"), [("top-left", (24, 24)), ("bottom-right", (612 - 24, 792 - 24))])
+def test_image_watermark_positions_respect_margins(position, corner):
+    with pikepdf.new() as pdf:
+        pdf.add_blank_page(page_size=(612, 792))
+        source = BytesIO()
+        pdf.save(source)
+    out = core.stamp(source.getvalue(), image_settings(position=position, width=20), image=logo(fmt="JPEG"))
+    left, top, right, bottom = blue_box(out)
+    assert right - left == pytest.approx(612 * 0.2, abs=2) and bottom - top == pytest.approx(612 * 0.1, abs=2)
+    if position == "top-left":
+        assert (left, top) == pytest.approx(corner, abs=2)
+    else:
+        assert (right, bottom) == pytest.approx(corner, abs=2)
+
+
+def test_image_watermark_opacity_rotation_and_rotated_pages():
+    with pikepdf.new() as pdf:
+        page = pdf.add_blank_page(page_size=(612, 792))
+        page.Rotate = 90
+        source = BytesIO()
+        pdf.save(source)
+    faded = core.stamp(source.getvalue(), image_settings(width=40, opacity=0.25), image=logo(fmt="JPEG"))
+    r, g, b = render(faded).getpixel((396, 306))
+    assert b == pytest.approx(255, abs=3) and r == pytest.approx(255 * 0.75, abs=6)
+    # Upright on the displayed (landscape) page: wider than tall.
+    upright = blue_box(core.stamp(source.getvalue(), image_settings(width=40), image=logo(fmt="JPEG")))
+    assert upright[2] - upright[0] == pytest.approx(792 * 0.4, abs=2)
+    assert upright[3] - upright[1] == pytest.approx(792 * 0.2, abs=2)
+    turned = blue_box(core.stamp(source.getvalue(), image_settings(width=40, rotation=90), image=logo(fmt="JPEG")))
+    assert turned[2] - turned[0] == pytest.approx(792 * 0.2, abs=2)
+    assert turned[3] - turned[1] == pytest.approx(792 * 0.4, abs=2)
+
+
+def test_image_is_embedded_once_and_drawn_under_text_marks():
+    source = make_pdf([612] * 3)
+    spec = json.dumps(dict(pages="1-3", numbers=NUMBERS, watermark=WATERMARK, image=IMAGE))
+    out = core.stamp(source, spec, image=logo())
+    with pikepdf.open(BytesIO(out)) as pdf:
+        images = {page.Resources.XObject[key].objgen for page in pdf.pages for key in page.Resources.XObject}
+        assert len(images) == 1
+        ops = [str(op) for _, op in pikepdf.parse_content_stream(pdf.pages[0])]
+        assert ops.index("Do") < ops.index("Tj")
+        assert text_runs(pdf, 2)[-1] == encoded("Page 3 of 3")
+
+
+def test_photo_orientation_is_followed():
+    assert core.watermark_image_aspect(logo(fmt="JPEG", exif_orientation=6)) == pytest.approx(0.5)
+    assert core.watermark_image_aspect(logo()) == pytest.approx(2)
+
+
+@pytest.mark.parametrize(("image", "message"), [
+    (None, "Choose an image"), (b"not an image", "isn't an image"), ("gif", "PNG or JPEG"),
+])
+def test_image_watermark_needs_a_readable_picture(image, message):
+    if image == "gif":
+        from PIL import Image
+        out = BytesIO()
+        Image.new("RGB", (4, 4)).save(out, "GIF")
+        image = out.getvalue()
+    with pytest.raises(core.PdfToolError, match=message):
+        core.stamp(make_pdf([612]), image_settings(), image=image)
+
+
+@pytest.mark.parametrize("change", [{"width": 0}, {"width": 101}, {"opacity": 0}, {"rotation": 181}, {"position": "middle"}, {"margin": 145}])
+def test_invalid_image_settings_are_rejected(change):
+    with pytest.raises(core.PdfToolError):
+        core.parse_stamps(image_settings(**change), 1)
+
+
+def test_stamp_api_accepts_an_image_and_keeps_protection():
+    client = TestClient(app)
+    source = make_pdf([612, 612], password="pw")
+    response = client.post("/api/stamp", data={"settings": image_settings("1-2"), "password": "pw"},
+                           files={"file": ("brief.pdf", source, "application/pdf"), "image": ("logo.png", logo(), "image/png")})
+    assert response.status_code == 200
+    with pikepdf.open(BytesIO(response.content), password="pw") as pdf:
+        assert pdf.is_encrypted and all("/XObject" in page.Resources for page in pdf.pages)
+    missing = client.post("/api/stamp", data={"settings": image_settings(), "password": "pw"}, files={"file": ("brief.pdf", source, "application/pdf")})
+    assert missing.status_code == 400 and "Choose an image" in missing.json()["detail"]

@@ -7,14 +7,14 @@ function group(label: string, ...ids: ToolId[]) {
 }
 
 const GROUPS = [
-  group('Pages & document', 'merge', 'split', 'organize', 'bookmarks', 'metadata'),
+  group('Pages & document', 'merge', 'split', 'organize', 'impose', 'bookmarks', 'metadata', 'attachments'),
   group('Read & compare', 'text', 'compare', 'ocr'),
-  group('Edit & annotate', 'edit', 'copy-pdf', 'forms', 'form-builder', 'redact', 'signatures', 'stamps'),
+  group('Edit & annotate', 'edit', 'copy-pdf', 'forms', 'form-builder', 'redact', 'signatures', 'digital-sign', 'stamps'),
   group('Convert to PDF', 'word', 'excel', 'powerpoint', 'png', 'jpg', 'images'),
-  group('Spreadsheets', 'sheet-view', 'excel-csv', 'csv-excel'),
+  group('Spreadsheets', 'pdf-tables', 'sheet-view', 'excel-csv', 'csv-excel'),
   group('Text', 'markdown'),
   group('Photos', 'photo-resize', 'photo-crop', 'photo-rotate', 'photo-convert', 'photo-adjust', 'photo-info', 'photo'),
-  group('Export & finish', 'compress', 'pdf-images', 'passwords', 'workflows'),
+  group('Export & finish', 'compress', 'pdf-images', 'sanitize', 'passwords', 'workflows'),
 ]
 const navigationTools = GROUPS.flatMap((section) => section.tools)
 
@@ -22,8 +22,10 @@ const TOOL_PATHS: Record<ToolId, string> = {
   merge: 'M5 3v5l7 5 7-5V3M12 13v8m-4-4 4 4 4-4',
   split: 'M12 21v-8L5 8V3m0 0L2 6m3-3 3 3m4 7 7-5V3m0 0-3 3m3-3 3 3',
   organize: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  impose: 'M2 5h20v14H2zM5 8h6v8H5zM13 8h6v8h-6z',
   bookmarks: 'M6 3h12v18l-6-4-6 4V3Z',
   metadata: 'M14 2H5v20h14V7l-5-5Zm0 0v5h5M9 12h6m-6 4h6',
+  attachments: 'M20.5 11.5 12.4 19.6a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.6 1.6 0 0 1-2.3-2.3l7.8-7.8',
   text: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 6 6M7 8h6m-6 4h4',
   compare: 'M3 4h7v16H3zM14 4h7v16h-7zM6 8h1m-1 4h1m10-4h1m-1 4h1',
   ocr: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M8 8h8m-4 0v9m-3 0h6',
@@ -33,9 +35,12 @@ const TOOL_PATHS: Record<ToolId, string> = {
   'form-builder': 'M4 3h16v18H4zM7 7h10v3H7zM7 14h3v3H7zm7 1.5h3M15.5 13v5',
   redact: 'M4 3h16v18H4zM8 7h8M7 11h10v4H7zM8 18h5',
   signatures: 'M3 20h18M5 16 17 4l3 3L8 19H5v-3ZM3 12c3-6 7-5 4-1s2 3 4 1',
+  'digital-sign': 'M14 3H5v18h7M14 3v5h5v3M14 3l5 5M17 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-1.5 5.6L15 22l2-1 2 1-.5-3.4',
   stamps: 'M5 21h14M4 17h16v-4l-5-2V6a3 3 0 0 0-6 0v5l-5 2v4Z',
   compress: 'M8 3v5H3m5 0L2 2m14 19v-5h5m-5 0 6 6M16 3h5v5M3 16v5h5',
   'pdf-images': 'M14 2H4v20h16V8l-6-6Zm0 0v6h6M7 18l3-4 3 3 2-2 2 3M8 10h.01',
+  'pdf-tables': 'M3 3h14v11H3zM3 7h14M3 10.5h14M8 3v11M12.5 3v11M13 18.5h8m-3-3 3 3-3 3',
+  sanitize: 'M12 3 4 6v6c0 4.8 3.4 8 8 9 4.6-1 8-4.2 8-9V6l-8-3Zm-3 9 2 2 4-4',
   passwords: 'M5 10h14v11H5zM8 10V6a4 4 0 0 1 8 0v4m-4 5v2',
   workflows: 'M3 3h6v6H3zM15 15h6v6h-6zM9 6h9v9m-3-3 3 3 3-3',
   word: 'M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12h8m-8 4h6',

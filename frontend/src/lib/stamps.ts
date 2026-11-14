@@ -14,10 +14,15 @@ export const NUMBER_FORMATS = [
 export type StampStyle = { position: StampPosition; size: number; margin: number; color: string; family: FontFamily }
 export type NumberSettings = StampStyle & { start: number; mode: 'document' | 'selected'; format: (typeof NUMBER_FORMATS)[number][0] }
 export type WatermarkSettings = StampStyle & { text: string; opacity: number; rotation: number }
-export type StampSettings = { pages: string; numbers: NumberSettings | null; watermark: WatermarkSettings | null }
+/** `width` is a percentage of the page width; the height follows the picture. */
+export type ImageWatermarkSettings = { position: StampPosition; width: number; margin: number; opacity: number; rotation: number }
+export type StampSettings = { pages: string; numbers: NumberSettings | null; watermark: WatermarkSettings | null; image?: ImageWatermarkSettings | null }
 
 export const DEFAULT_NUMBERS: NumberSettings = { position: 'bottom-center', size: 12, margin: 24, color: '#374151', family: 'sans', start: 1, mode: 'document', format: 'page-of-total' }
 export const DEFAULT_WATERMARK: WatermarkSettings = { position: 'center', size: 48, margin: 24, color: '#6b7280', family: 'sans', text: 'DRAFT', opacity: 0.2, rotation: -45 }
+export const DEFAULT_IMAGE_WATERMARK: ImageWatermarkSettings = { position: 'center', width: 40, margin: 24, opacity: 0.3, rotation: 0 }
+/** The backend accepts PNG and JPEG pictures up to this size. */
+export const MAX_WATERMARK_IMAGE_BYTES = 20 * 1024 * 1024
 
 /** A description of the first selected page's number, using the same numbering rules as the PDF. */
 export function numberText(settings: NumberSettings, page: number, index: number, selected: number, total: number): string {
@@ -35,7 +40,7 @@ export function stampProblem(settings: StampSettings, total: number): string | n
   const { ranges, invalid } = parseSpec(settings.pages, total)
   if (invalid.length) return `Not valid for this ${total}-page file: ${invalid.join(', ')}`
   if (!pagesIn(ranges).size) return 'Choose at least one page.'
-  if (!settings.numbers && !settings.watermark) return 'Enable page numbers, a watermark, or both.'
+  if (!settings.numbers && !settings.watermark && !settings.image) return 'Enable page numbers, a text watermark or an image watermark.'
   for (const [label, style, max] of [['Number', settings.numbers, 72], ['Watermark', settings.watermark, 200]] as const) {
     if (!style) continue
     if (!within(style.size, 6, max)) return `${label} size must be from 6 to ${max} points.`
@@ -49,6 +54,13 @@ export function stampProblem(settings: StampSettings, total: number): string | n
     if (Array.from(text).some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return 'Use a single line without control characters for the watermark.'
     if (!within(opacity, 0.01, 1)) return 'Watermark opacity must be from 1% to 100%.'
     if (!within(rotation, -180, 180)) return 'Watermark rotation must be from -180 to 180 degrees.'
+  }
+  if (settings.image) {
+    const { width, margin, opacity, rotation } = settings.image
+    if (!within(width, 1, 100)) return 'Image width must be from 1% to 100% of the page width.'
+    if (!within(margin, 0, 144)) return 'Image margin must be from 0 to 144 points.'
+    if (!within(opacity, 0.01, 1)) return 'Image opacity must be from 1% to 100%.'
+    if (!within(rotation, -180, 180)) return 'Image rotation must be from -180 to 180 degrees.'
   }
   return null
 }

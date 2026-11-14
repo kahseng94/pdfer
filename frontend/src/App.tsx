@@ -15,7 +15,9 @@ import { MarkdownTool } from './components/MarkdownTool'
 import { CsvExcelTool } from './components/CsvExcelTool'
 import { MergeTool } from './components/MergeTool'
 import { OrganizeTool } from './components/OrganizeTool'
+import { ImposeTool } from './components/ImposeTool'
 import { PdfImagesTool } from './components/PdfImagesTool'
+import { TablesTool } from './components/TablesTool'
 import { PasswordTool } from './components/PasswordTool'
 import { PdfPasswordDialog } from './components/PdfPasswordDialog'
 import { PhotoTool } from './components/PhotoTool'
@@ -28,11 +30,14 @@ import { PhotoInfoTool } from './components/PhotoInfoTool'
 import { SplitTool } from './components/SplitTool'
 import { StampTool } from './components/StampTool'
 import { SignatureTool } from './components/SignatureTool'
+import { DigitalSignTool } from './components/DigitalSignTool'
 import { TextTool } from './components/TextTool'
 import { OcrTool } from './components/OcrTool'
 import { WorkflowTool } from './components/WorkflowTool'
 import { BookmarksTool } from './components/BookmarksTool'
 import { MetadataTool } from './components/MetadataTool'
+import { AttachmentsTool } from './components/AttachmentsTool'
+import { SanitizeTool } from './components/SanitizeTool'
 import { FormBuilderTool } from './components/FormBuilderTool'
 import { FormsTool } from './components/FormsTool'
 import { RedactTool } from './components/RedactTool'
@@ -95,11 +100,17 @@ export default function App() {
             <section id="panel-organize" role="tabpanel" aria-labelledby="tab-organize" hidden={tool !== 'organize'}>
               <OrganizeTool active={tool === 'organize'} />
             </section>
+            <section id="panel-impose" role="tabpanel" aria-labelledby="tab-impose" hidden={tool !== 'impose'}>
+              <ImposeTool active={tool === 'impose'} />
+            </section>
             <section id="panel-bookmarks" role="tabpanel" aria-labelledby="tab-bookmarks" hidden={tool !== 'bookmarks'}>
               <BookmarksTool active={tool === 'bookmarks'} />
             </section>
             <section id="panel-metadata" role="tabpanel" aria-labelledby="tab-metadata" hidden={tool !== 'metadata'}>
               <MetadataTool active={tool === 'metadata'} />
+            </section>
+            <section id="panel-attachments" role="tabpanel" aria-labelledby="tab-attachments" hidden={tool !== 'attachments'}>
+              <AttachmentsTool active={tool === 'attachments'} />
             </section>
             <section id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden={tool !== 'text'}>
               <TextTool active={tool === 'text'} />
@@ -129,6 +140,9 @@ export default function App() {
             <section id="panel-signatures" role="tabpanel" aria-labelledby="tab-signatures" hidden={tool !== 'signatures'}>
               <SignatureTool active={tool === 'signatures'} />
             </section>
+            <section id="panel-digital-sign" role="tabpanel" aria-labelledby="tab-digital-sign" hidden={tool !== 'digital-sign'}>
+              <DigitalSignTool active={tool === 'digital-sign'} />
+            </section>
             <section id="panel-stamps" role="tabpanel" aria-labelledby="tab-stamps" hidden={tool !== 'stamps'}>
               <StampTool active={tool === 'stamps'} />
             </section>
@@ -137,6 +151,9 @@ export default function App() {
             </section>
             <section id="panel-pdf-images" role="tabpanel" aria-labelledby="tab-pdf-images" hidden={tool !== 'pdf-images'}>
               <PdfImagesTool active={tool === 'pdf-images'} />
+            </section>
+            <section id="panel-sanitize" role="tabpanel" aria-labelledby="tab-sanitize" hidden={tool !== 'sanitize'}>
+              <SanitizeTool active={tool === 'sanitize'} />
             </section>
             <section id="panel-passwords" role="tabpanel" aria-labelledby="tab-passwords" hidden={tool !== 'passwords'}>
               <PasswordTool active={tool === 'passwords'} />
@@ -153,6 +170,9 @@ export default function App() {
             {(['png', 'jpg'] as const).map((kind) => <section key={kind} id={`panel-${kind}`} role="tabpanel" aria-labelledby={`tab-${kind}`} hidden={tool !== kind}>
               <ImagesTool kind={kind} active={tool === kind} />
             </section>)}
+            <section id="panel-pdf-tables" role="tabpanel" aria-labelledby="tab-pdf-tables" hidden={tool !== 'pdf-tables'}>
+              <TablesTool active={tool === 'pdf-tables'} />
+            </section>
             <section id="panel-sheet-view" role="tabpanel" aria-labelledby="tab-sheet-view" hidden={tool !== 'sheet-view'}>
               <SheetViewTool active={tool === 'sheet-view'} />
             </section>

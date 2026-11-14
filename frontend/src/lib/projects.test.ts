@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_STYLE, type Element } from './edits'
 import { DEFAULT_ORGANIZE } from './organize'
 import { pdfPassword, rememberPdfPassword } from './passwords'
-import { checkProjectPages, checkSourcePages, deleteProject, listProjects, projectError, projectFingerprint, readProject, restoreProject, saveProject, serializeProject, validateProject, type ProjectDraft } from './projects'
+import { checkProjectPages, checkSourcePages, deleteProject, listProjects, projectError, projectFingerprint, readProject, restoreProject, saveProject, serializeProject, validateProject, type ProjectContent, type ProjectDraft } from './projects'
+import { DEFAULT_IMAGE_WATERMARK } from './stamps'
 
 function file(name = 'source.pdf', bytes = 'original PDF bytes') { return new File([bytes], name, { type: 'application/pdf', lastModified: 42 }) }
 const text: Element = { id: 'text', type: 'text', page: 2, x: 30, y: 44, text: 'Unfinished\n你好', size: 18, color: '#123456', family: 'serif', bold: true, italic: false }
@@ -253,7 +254,8 @@ describe('document editing projects', () => {
     metadata: { changes: { title: '', author: null, subject: 'Draft' }, clearAll: true, page: 2 },
     stamps: { spec: '1-', numbersOn: false, watermarkOn: true,
       numbers: { position: 'bottom-center', family: 'sans', size: NaN, margin: 24, color: '#000000', start: 4, mode: 'selected', format: 'number' },
-      watermark: { position: 'center', family: 'serif', size: 48, margin: 24, color: '#000000', text: '', opacity: 0.5, rotation: -30 }, page: 2 },
+      watermark: { position: 'center', family: 'serif', size: 48, margin: 24, color: '#000000', text: '', opacity: 0.5, rotation: -30 },
+      imageOn: true, image: { position: 'top-right', width: NaN, margin: 12, opacity: 0.4, rotation: 15 }, imageFile: null, page: 2 },
   }
   for (const tool of Object.keys(states) as (keyof typeof states)[]) {
     it(`persists and restores unfinished ${tool} work without passwords or output PDFs`, async () => {
@@ -274,6 +276,28 @@ describe('document editing projects', () => {
       restored.dispose()
     })
   }
+
+  it('keeps an image watermark picture with the project and opens projects saved before image watermarks', async () => {
+    const logo = new File(['png bytes'], 'logo.png', { type: 'image/png', lastModified: 5 })
+    const state = { ...states.stamps, imageFile: logo }
+    const summary = await saveProject({ tool: 'stamps', file: file(), state }, 'With logo')
+    const stored = await readProject(summary.id)
+    expect(stored.content.images).toHaveLength(1)
+    expect(stored.content.state).toMatchObject({ imageFile: 0 })
+    const restored = restoreProject(stored.content)
+    const restoredState = restored.draft.state as typeof state
+    expect(await restoredState.imageFile!.text()).toBe('png bytes')
+    expect(restoredState.imageFile!.name).toBe('logo.png')
+    expect(projectFingerprint(restoredState)).toBe(projectFingerprint(state))
+    restored.dispose()
+
+    const { imageOn: _on, image: _image, imageFile: _file, ...older } = states.stamps
+    const legacy = restoreProject({ ...serializeProject({ tool: 'stamps', file: file(), state: states.stamps }), state: older } as ProjectContent)
+    expect(legacy.draft.state).toEqual({ ...states.stamps, imageOn: false, image: DEFAULT_IMAGE_WATERMARK, imageFile: null })
+    const content = serializeProject({ tool: 'stamps', file: file(), state })
+    expect(() => validateProject({ ...content, state: { ...content.state, imageFile: 1 } } as ProjectContent)).toThrow('damaged')
+    expect(() => validateProject({ ...content, state: { ...content.state, image: { ...states.stamps.image, position: 'middle' } } } as unknown as ProjectContent)).toThrow('damaged')
+  })
 
   it('rejects malformed document drafts while accepting unfinished user input', () => {
     const corrupt: Record<keyof typeof states, object> = {

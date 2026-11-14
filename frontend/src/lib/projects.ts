@@ -4,7 +4,7 @@ import type { SignaturePlacement } from './signatures'
 import type { BookmarkEntry, FormValue, Redaction } from './documentTools'
 import type { BuilderItem, BuilderTool } from './formBuilder'
 import type { MetadataChanges } from './metadata'
-import { NUMBER_FORMATS, STAMP_POSITIONS, type NumberSettings, type WatermarkSettings } from './stamps'
+import { DEFAULT_IMAGE_WATERMARK, NUMBER_FORMATS, STAMP_POSITIONS, type ImageWatermarkSettings, type NumberSettings, type WatermarkSettings } from './stamps'
 
 export type ProjectStates = {
   edit: { elements: Element[]; style: Style; zoom: number }
@@ -17,7 +17,7 @@ export type ProjectStates = {
   redact: { areas: Redaction[]; dpi: number; page: number }
   bookmarks: { entries: BookmarkEntry[]; page: number; original: boolean }
   metadata: { changes: MetadataChanges; clearAll: boolean; page: number }
-  stamps: { spec: string; numbersOn: boolean; watermarkOn: boolean; numbers: NumberSettings; watermark: WatermarkSettings; page: number }
+  stamps: { spec: string; numbersOn: boolean; watermarkOn: boolean; numbers: NumberSettings; watermark: WatermarkSettings; imageOn: boolean; image: ImageWatermarkSettings; imageFile: File | null; page: number }
 }
 export type ProjectTool = keyof ProjectStates
 export type ProjectDraft<T extends ProjectTool = ProjectTool> = {
@@ -33,13 +33,15 @@ type StoredImage = Omit<ImageElement, 'file' | 'url'> & { image: number }
 type StoredRegion = Omit<RegionElement, 'sourceFile'> & { sourceDocument?: number }
 type StoredElement = Exclude<Element, ImageElement | RegionElement> | StoredImage | StoredRegion
 type StoredSignature = Omit<SignaturePlacement, 'file' | 'url'> & { image: number }
-type DocumentTool = Exclude<ProjectTool, 'edit' | 'copy-pdf' | 'organize' | 'signatures'>
+type DocumentTool = Exclude<ProjectTool, 'edit' | 'copy-pdf' | 'organize' | 'signatures' | 'stamps'>
 type DocumentState = { [K in DocumentTool]: { tool: K; state: ProjectStates[K] } }[DocumentTool]
 type StoredState =
   | DocumentState
   | { tool: 'edit' | 'copy-pdf'; state: Omit<ProjectStates['edit'], 'elements'> & { elements: StoredElement[] } }
   | { tool: 'organize'; state: ProjectStates['organize'] }
   | { tool: 'signatures'; state: Omit<ProjectStates['signatures'], 'elements'> & { elements: StoredSignature[] } }
+  /** Projects saved before image watermarks have none of the image fields. */
+  | { tool: 'stamps'; state: Omit<ProjectStates['stamps'], 'imageOn' | 'image' | 'imageFile'> & { imageOn?: boolean; image?: ImageWatermarkSettings; imageFile?: number | null } }
 /** `sources` are the other PDFs that copied regions come from; only Copy between PDFs projects have any. */
 export type ProjectContent = StoredState & { version: 1; file: StoredFile; images: StoredFile[]; sources?: StoredFile[] }
 export type SavedProject = { summary: ProjectSummary; content: ProjectContent }
@@ -84,7 +86,10 @@ export function serializeProject(draft: ProjectDraft): ProjectContent {
     case 'redact': return { ...base, tool: draft.tool, state: draft.state }
     case 'bookmarks': return { ...base, tool: draft.tool, state: draft.state }
     case 'metadata': return { ...base, tool: draft.tool, state: draft.state }
-    case 'stamps': return { ...base, tool: draft.tool, state: draft.state }
+    case 'stamps': {
+      const { imageFile, ...state } = draft.state
+      return { ...base, tool: draft.tool, state: { ...state, imageFile: imageFile ? images.push(storeFile(imageFile)) - 1 : null } }
+    }
   }
 }
 
@@ -135,6 +140,9 @@ function documentState(tool: unknown, state: Record<string, unknown>): boolean {
       && stampStyle(state.numbers) && typeof state.numbers.start === 'number' && ['document', 'selected'].includes(state.numbers.mode as string)
       && NUMBER_FORMATS.some(([format]) => format === (state.numbers as Record<string, unknown>).format)
       && stampStyle(state.watermark) && typeof state.watermark.text === 'string' && draftNumbers(state.watermark, ['opacity', 'rotation'])
+      && (state.imageOn === undefined || typeof state.imageOn === 'boolean')
+      && (state.image === undefined || (object(state.image) && draftNumbers(state.image, ['width', 'margin', 'opacity', 'rotation'])
+        && STAMP_POSITIONS.some(([position]) => position === (state.image as Record<string, unknown>).position)))
     default: return false
   }
 }
@@ -189,6 +197,8 @@ export function validateProject(value: unknown): asserts value is ProjectContent
       || typeof settings.width !== 'number' || typeof settings.height !== 'number' || !object(settings.crop)
       || !['top', 'right', 'bottom', 'left'].every((key) => typeof (settings.crop as Record<string, unknown>)[key] === 'number')) throw new Error(FORMAT_ERROR)
   } else if (!documentState(value.tool, state)) throw new Error(FORMAT_ERROR)
+  if (value.tool === 'stamps' && !(state.imageFile === undefined || state.imageFile === null
+    || (Number.isInteger(state.imageFile) && (state.imageFile as number) >= 0 && (state.imageFile as number) < (value.images as unknown[]).length))) throw new Error(FORMAT_ERROR)
 }
 
 export function restoreProject(content: ProjectContent): { draft: ProjectDraft; dispose: () => void } {
@@ -226,7 +236,10 @@ export function restoreProject(content: ProjectContent): { draft: ProjectDraft; 
       case 'redact': return { draft: { tool: content.tool, file, state: content.state }, dispose }
       case 'bookmarks': return { draft: { tool: content.tool, file, state: content.state }, dispose }
       case 'metadata': return { draft: { tool: content.tool, file, state: content.state }, dispose }
-      case 'stamps': return { draft: { tool: content.tool, file, state: content.state }, dispose }
+      case 'stamps': {
+        const { imageOn = false, image = { ...DEFAULT_IMAGE_WATERMARK }, imageFile = null, ...state } = content.state
+        return { draft: { tool: content.tool, file, state: { ...state, imageOn, image, imageFile: imageFile === null ? null : images[imageFile] } }, dispose }
+      }
     }
   } catch (error) { dispose(); throw error }
 }
