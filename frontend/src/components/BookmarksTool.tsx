@@ -4,8 +4,11 @@ import { bookmarkProblem, indentBookmark, moveBookmark, previousSibling, subtree
 import { pickFiles } from '../lib/files'
 import { useReceive } from '../lib/handoff'
 import { formatSize, type PDFDocumentProxy } from '../lib/pdf'
+import { checkProjectPages, type ProjectStates } from '../lib/projects'
+import { useProject } from '../lib/useProject'
 import { usePdfTask } from '../lib/usePdfTask'
 import { useWindowDrop } from '../lib/windowDrop'
+import { ProjectControls } from './ProjectControls'
 import { Dropzone } from './Dropzone'
 import { PdfPages, PdfToolPreview } from './PdfToolPreview'
 import { Button, DropOverlay, ErrorMessage, FIELD } from './ui'
@@ -17,11 +20,20 @@ export function BookmarksTool({ active = true }: { active?: boolean }) {
   const [page, setPage] = useState(1)
   const [original, setOriginal] = useState(false)
   const task = usePdfTask(inspect, JSON.stringify(entries))
-  async function open(file: File) {
+  const project = useProject('bookmarks', task.file && task.data ? { tool: 'bookmarks', file: task.file, state: { entries, page, original } } : null,
+    !!task.data && JSON.stringify(entries) !== JSON.stringify(task.data.bookmarks), (saved) => open(saved.file, saved.state))
+  async function open(file: File, saved?: ProjectStates['bookmarks']) {
+    if (!saved) { if (!project.canReplace()) return false; project.reset() }
     setEntries([]); setPage(1); setOriginal(false)
-    const data = await task.open(file)
-    if (data) setEntries(data.bookmarks)
+    return !!await task.open(file, (data, doc) => {
+      if (saved) {
+        checkProjectPages(saved, doc.numPages)
+        if (saved.entries.some((entry) => entry.sourceId !== null && !data.bookmarks.some((original) => original.sourceId === entry.sourceId))) throw new Error('Saved bookmarks no longer match this PDF.')
+      }
+      setEntries(saved?.entries ?? data.bookmarks); setPage(saved?.page ?? 1); setOriginal(saved?.original ?? false)
+    })
   }
+  function chooseAnother() { if (project.canReplace()) { project.reset(); task.clear() } }
   function change(next: BookmarkEntry[]) { task.invalidate(); setEntries(next) }
   function take(files: File[]) { const [file] = pickFiles(files, 'pdf').wanted; if (file) void open(file) }
   const dragging = useWindowDrop(take, active)
@@ -32,11 +44,12 @@ export function BookmarksTool({ active = true }: { active?: boolean }) {
   const problem = bookmarkProblem(entries, total)
   return <div className="space-y-5">
     {overlay}
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)}{task.doc && ` · ${entries.length} bookmarks`}</p></div><button type="button" onClick={task.clear} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)}{task.doc && ` · ${entries.length} bookmarks`}</p></div><button type="button" onClick={chooseAnother} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
     {!task.doc && !task.error && <p role="status" className="text-sm text-zinc-500">Reading bookmarks…</p>}
     {task.error && <ErrorMessage>{task.error}</ErrorMessage>}
     {task.file && !task.doc && task.error && <Button onClick={() => void open(task.file!)}>Retry opening</Button>}
     {task.doc && task.data && <>
+      <ProjectControls project={project} />
       <fieldset disabled={task.busy} className="space-y-4 disabled:opacity-60">
         <legend className="sr-only">Bookmarks</legend>
         <div className="flex flex-wrap justify-between gap-3"><h2 className="font-medium">Document bookmarks</h2><button type="button" onClick={() => change(task.data!.bookmarks)} className="text-sm text-zinc-500 hover:underline">Reset changes</button></div>

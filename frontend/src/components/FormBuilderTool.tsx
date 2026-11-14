@@ -8,8 +8,11 @@ import { useReceive } from '../lib/handoff'
 import { pdfPassword } from '../lib/passwords'
 import { formatSize, type PDFDocumentProxy } from '../lib/pdf'
 import { useEditHistory } from '../lib/useEditHistory'
+import { checkProjectPages, type ProjectStates } from '../lib/projects'
+import { useProject } from '../lib/useProject'
 import { usePdfTask } from '../lib/usePdfTask'
 import { useWindowDrop } from '../lib/windowDrop'
+import { ProjectControls } from './ProjectControls'
 import { Dropzone } from './Dropzone'
 import { FormBuilderPage, type ExistingBox, type FieldEditor } from './FormBuilderPage'
 import { PdfToolPreview } from './PdfToolPreview'
@@ -47,10 +50,19 @@ export function FormBuilderTool({ active = true }: { active?: boolean }) {
   const [previewPage, setPreviewPage] = useState(1)
   const task = usePdfTask(inspect, JSON.stringify(items))
   const { undo, redo, commit, reset } = history
-  async function open(file: File) {
+  const project = useProject('form-builder', task.file && task.data ? { tool: 'form-builder', file: task.file, state: { items, tool, page } } : null,
+    items.length > 0, (saved) => open(saved.file, saved.state))
+  async function open(file: File, saved?: ProjectStates['form-builder']) {
+    if (!saved) { if (!project.canReplace()) return false; project.reset() }
     reset(); setTool('text'); setSelectedId(null); setExistingId(null); setPage(1); setPreviewPage(1)
-    await task.open(file)
+    return !!await task.open(file, (data, doc) => {
+      if (!saved) return
+      checkProjectPages(saved, doc.numPages)
+      if (saved.items.filter(isRemoved).some((item) => !data.schema.fields.some((field) => field.id === item.fieldId))) throw new Error('Saved field removals no longer match this PDF.')
+      reset(saved.items); setTool(saved.tool); setPage(saved.page)
+    })
   }
+  function chooseAnother() { if (project.canReplace()) { project.reset(); task.clear() } }
   function take(files: File[]) { const [file] = pickFiles(files, 'pdf').wanted; if (file) void open(file) }
   const dragging = useWindowDrop(take, active)
   useReceive('form-builder', take)
@@ -123,11 +135,12 @@ export function FormBuilderTool({ active = true }: { active?: boolean }) {
 
   return <div className="space-y-5">
     {overlay}
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)} · {fields.length} new {fields.length === 1 ? 'field' : 'fields'}{removed.length > 0 && ` · ${removed.length} removed`}</p></div><button type="button" onClick={task.clear} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)} · {fields.length} new {fields.length === 1 ? 'field' : 'fields'}{removed.length > 0 && ` · ${removed.length} removed`}</p></div><button type="button" onClick={chooseAnother} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
     {!task.doc && !task.error && <p role="status" className="text-sm text-zinc-500">Reading PDF pages…</p>}
     {task.error && <ErrorMessage>{task.error}</ErrorMessage>}
     {task.file && !task.doc && task.error && <Button onClick={() => void open(task.file!)}>Retry opening</Button>}
     {task.doc && schema && size && <>
+      <ProjectControls project={project} />
       {schema.signed && <ErrorMessage>This PDF contains a digital signature. Use an unsigned copy before adding form fields.</ErrorMessage>}
       {schema.xfa && !schema.signed && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">This form also contains Adobe XFA data. The new copy is saved as a standard PDF form, so Adobe-only scripts and checks in the original are not kept.</p>}
       {schema.fields.length > 0 && <p className="text-sm text-zinc-500">This PDF already has {schema.fields.length} form {schema.fields.length === 1 ? 'field' : 'fields'}, shown with grey dashed outlines. They are kept as they are unless you delete them: choose Select, click one, then Delete.</p>}

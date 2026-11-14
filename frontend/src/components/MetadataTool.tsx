@@ -4,8 +4,11 @@ import { pickFiles } from '../lib/files'
 import { useReceive } from '../lib/handoff'
 import { METADATA_FIELDS, METADATA_READ_ONLY, metadataMode, metadataProblem, type MetadataChanges, type MetadataSchema, type MetadataValue } from '../lib/metadata'
 import { formatSize, type PDFDocumentProxy } from '../lib/pdf'
+import { checkProjectPages, type ProjectStates } from '../lib/projects'
+import { useProject } from '../lib/useProject'
 import { usePdfTask } from '../lib/usePdfTask'
 import { useWindowDrop } from '../lib/windowDrop'
+import { ProjectControls } from './ProjectControls'
 import { Dropzone } from './Dropzone'
 import { PdfToolPreview } from './PdfToolPreview'
 import { Button, DropOverlay, ErrorMessage, FIELD } from './ui'
@@ -37,9 +40,21 @@ export function MetadataTool({ active = true }: { active?: boolean }) {
   const task = usePdfTask(inspect, JSON.stringify({ changes, clearAll }))
   function change(next: MetadataChanges) { task.invalidate(); setChanges(next) }
   function reset() { change({}); setClearAll(false) }
+  const project = useProject('metadata', task.file && task.data ? { tool: 'metadata', file: task.file, state: { changes, clearAll, page } } : null,
+    clearAll || Object.keys(changes).length > 0, (saved) => open(saved.file, saved.state))
+  async function open(file: File, saved?: ProjectStates['metadata']) {
+    if (!saved) { if (!project.canReplace()) return false; project.reset() }
+    reset(); setPage(1); setOutput(null)
+    return !!await task.open(file, (_data, doc) => {
+      if (!saved) return
+      checkProjectPages(saved, doc.numPages)
+      setChanges(saved.changes); setClearAll(saved.clearAll); setPage(saved.page)
+    })
+  }
+  function chooseAnother() { if (project.canReplace()) { project.reset(); task.clear() } }
   function take(files: File[]) {
     const [file] = pickFiles(files, 'pdf').wanted
-    if (file) { reset(); setPage(1); setOutput(null); void task.open(file) }
+    if (file) void open(file)
   }
   async function make(file: File, signal: AbortSignal) {
     const made = await writeMetadata(file, clearAll ? {} : changes, clearAll, signal)
@@ -57,11 +72,12 @@ export function MetadataTool({ active = true }: { active?: boolean }) {
   const problem = clearAll ? null : metadataProblem(changes)
   return <div className="space-y-5">
     {overlay}
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)}</p></div><button type="button" onClick={task.clear} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)}</p></div><button type="button" onClick={chooseAnother} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
     {!task.doc && !task.error && <p role="status" className="text-sm text-zinc-500">Reading metadata…</p>}
     {task.error && <ErrorMessage>{task.error}</ErrorMessage>}
     {!task.doc && task.error && <Button onClick={() => take([task.file!])}>Retry opening</Button>}
     {schema && task.doc && <>
+      <ProjectControls project={project} />
       {schema.warnings.map((warning) => <p role="status" key={warning} className="text-sm text-amber-700 dark:text-amber-400">{warning}</p>)}
       <fieldset disabled={task.busy} className="space-y-4 disabled:opacity-60">
         <legend className="sr-only">Document metadata</legend>

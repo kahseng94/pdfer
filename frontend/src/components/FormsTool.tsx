@@ -4,8 +4,11 @@ import { formChanges, type FormField, type FormSchema, type FormValue, type PdfS
 import { pickFiles } from '../lib/files'
 import { useReceive } from '../lib/handoff'
 import { formatSize, type PDFDocumentProxy } from '../lib/pdf'
+import { checkProjectPages, type ProjectStates } from '../lib/projects'
+import { useProject } from '../lib/useProject'
 import { usePdfTask } from '../lib/usePdfTask'
 import { useWindowDrop } from '../lib/windowDrop'
+import { ProjectControls } from './ProjectControls'
 import { Dropzone } from './Dropzone'
 import { FormFillPage, type FieldFocus } from './FormFillPage'
 import { PdfToolPreview } from './PdfToolPreview'
@@ -33,11 +36,21 @@ export function FormsTool({ active = true }: { active?: boolean }) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [focus, setFocus] = useState<FieldFocus | null>(null)
   const task = usePdfTask(inspect, JSON.stringify({ values, flatten }))
-  async function open(file: File) {
+  const project = useProject('forms', task.file && task.data ? { tool: 'forms', file: task.file, state: { values, flatten, page } } : null,
+    flatten || !!task.data && Object.keys(formChanges(task.data.schema.fields, values)).length > 0,
+    (saved) => open(saved.file, saved.state))
+  async function open(file: File, saved?: ProjectStates['forms']) {
+    if (!saved) { if (!project.canReplace()) return false; project.reset() }
     setValues({}); setFlatten(false); setPage(1); setPreviewPage(1); setActiveId(null); setFocus(null)
-    const data = await task.open(file)
-    if (data) setValues(initialValues(data.schema))
+    return !!await task.open(file, (data, doc) => {
+      if (saved) {
+        checkProjectPages(saved, doc.numPages)
+        if (Object.keys(saved.values).some((id) => !data.schema.fields.some((field) => field.id === id))) throw new Error('Saved form fields no longer match this PDF.')
+      }
+      setValues(saved?.values ?? initialValues(data.schema)); setFlatten(saved?.flatten ?? false); setPage(saved?.page ?? 1)
+    })
   }
+  function chooseAnother() { if (project.canReplace()) { project.reset(); task.clear() } }
   function take(files: File[]) { const [file] = pickFiles(files, 'pdf').wanted; if (file) void open(file) }
   const dragging = useWindowDrop(take, active)
   useReceive('forms', take)
@@ -50,11 +63,12 @@ export function FormsTool({ active = true }: { active?: boolean }) {
   function show(field: FormField, target: number) { setPage(target); setActiveId(field.id); setFocus((previous) => ({ id: field.id, key: (previous?.key ?? 0) + 1 })) }
   return <div className="space-y-5">
     {overlay}
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)}{schema && ` · ${schema.fields.length} fields`}</p></div><button type="button" onClick={task.clear} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)}{schema && ` · ${schema.fields.length} fields`}</p></div><button type="button" onClick={chooseAnother} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
     {!task.doc && !task.error && <p role="status" className="text-sm text-zinc-500">Reading form fields…</p>}
     {task.error && <ErrorMessage>{task.error}</ErrorMessage>}
     {task.file && !task.doc && task.error && <Button onClick={() => void open(task.file!)}>Retry opening</Button>}
     {schema && task.doc && <>
+      <ProjectControls project={project} />
       {schema.signed && <ErrorMessage>This PDF contains a digital signature. Use an unsigned copy before filling or flattening it.</ErrorMessage>}
       {schema.xfa && !schema.signed && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">This form also contains Adobe XFA data. The filled copy is saved as a standard PDF form, so Adobe-only scripts and checks in the original are not kept.</p>}
       {!schema.fields.length && <p role="status" className="rounded-lg border border-zinc-200 p-4 text-sm text-zinc-500 dark:border-zinc-800">No fillable fields were found. Use Create form to add fields, or Edit to place text on a flat form.</p>}

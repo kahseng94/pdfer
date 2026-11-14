@@ -37,16 +37,32 @@ directly: `uv --directory backend run pdfer --no-browser --port 9000`.
 
 ### Save and resume projects
 
-In **Edit**, **Copy between PDFs**, **Organize**, or **Signatures**, your first edit,
-paste, page arrangement change or signature placement automatically creates a local project named after
-the PDF. Further changes update that same project. Open **Saved projects** above
-the tool tabs to resume after refreshing the page or restarting pdfer. The source
-PDF is included, so you do not need to find or upload it again.
+In **Edit**, **Copy between PDFs**, **Organize**, **Signatures**, **Fill forms**,
+**Create form**, **Redact**, **Bookmarks**, **Metadata**, or **Numbers & watermarks**,
+your first change automatically creates a local project named after the PDF.
+Further changes update that same project. Open **Saved projects** above the tool
+tabs to resume after refreshing the page or restarting pdfer. The source PDF is
+included, so you do not need to find or upload it again.
 
 Projects keep text, drawings, highlights, placed images and moved regions in Edit;
 pasted copies and the PDFs they come from in Copy between PDFs; page order,
 duplicates, removals, rotations, crop/resize settings and selections in Organize;
 and signature images, sizes, positions and page assignments in Signatures.
+
+Projects also keep form answers and the flatten option; new form fields and
+existing fields marked for deletion; redaction areas and output resolution;
+bookmark titles, hierarchy and destinations; metadata edit/clear choices; and
+page number and watermark settings, including disabled features and page ranges.
+The current page is restored in these tools. Incomplete inputs, such as empty
+bookmark titles or unfinished numeric settings, are saved too; they must be
+corrected before exporting the PDF. Opening or browsing a PDF alone does not
+start a project.
+
+Redaction projects include the **original, unredacted PDF** and editable marks.
+Resuming a project does not apply redactions or generate an output: build and
+inspect the redacted copy before downloading it. Metadata projects similarly
+retain the original PDF until you export a changed copy.
+
 Placed images are independent copies, so deleting a signature from the library
 does not break a saved project. Resumed content remains editable. Undo history
 starts fresh, and output previews are rebuilt when requested.
@@ -77,8 +93,8 @@ an error so you can retry. If another tab updates a project, save your changes
 as a new project to avoid overwriting that version.
 
 Original protected PDFs remain encrypted, and their passwords are never saved.
-Resuming them asks for the password again. Project names, unfinished edits and
-placed images are stored locally without additional encryption.
+Resuming them asks for the password again. Project names, unfinished edits, form
+answers and placed images are stored locally without additional encryption.
 
 ### Move existing PDF content
 
@@ -733,6 +749,73 @@ Excel; choose another separator if the columns look wrong. Large sheets show
 their first 100,000 rows or about 2 million cells, with a note when there are
 more. **Open in** sends the file to the conversion tools.
 
+### Edit CSV and TSV files
+
+Open a CSV or TSV in **View spreadsheet**, check its detected separator, then
+choose **Edit CSV**. The editor reads the complete original file, including
+trailing empty cells and blank rows. Double-click a cell, press Enter or F2,
+or start typing to edit it. Enter commits the cell and moves down; Tab moves
+across, Shift reverses those directions, Escape cancels, and Alt+Enter inserts
+a line break. Delete or Backspace clears the selected cell.
+
+Paste a tab-separated range copied from a spreadsheet into the selected cell.
+The grid grows to fit it, and quoted multiline cells remain in one cell. A paste
+is one undo step. Use the toolbar to insert rows above/below or columns left/right
+of the selected cell, or delete its row or column. At least one row and column
+remain. Undo/Redo also work with Ctrl/⌘+Z, Ctrl/⌘+Shift+Z and Ctrl+Y while the grid
+has focus. History keeps up to 30 operations, with fewer for large grids.
+
+**Download CSV** (or **Download TSV**) exports an `_edited` copy in UTF-8 with
+the original separator and CRLF record endings. The optional UTF-8 marker helps
+Excel recognize international text. Existing `sep=` hints are preserved.
+Quoted separators, quotes and line breaks, leading zeros, formula-like strings
+and long identifiers retain their values; the editor does not calculate formulas
+or convert cell types. **Open in CSV to Excel** passes the current edited data
+to the converter. Excel workbooks continue to open in the read-only viewer.
+
+Expand **Sort, filter & clean** to work with the data. **First row contains column
+names** is enabled by default: it keeps row 1 visible and excludes it from sorts,
+cleanup and find/replace. Turn it off for files without a header.
+
+- **Sort rows:** add up to eight columns, in priority order, each with ascending
+  or descending text/number ordering. Apply sort reorders all data rows, including
+  hidden rows, as one undo step. Numeric sorting compares decimals and exponents
+  without rounding long values. Blanks go last; number sorts put nonnumeric text
+  after numbers. Equal keys retain their original order.
+- **Filter rows:** add up to eight conditions and press Apply filters. Every
+  condition must match. Text conditions include contains, equals, starts with,
+  their available negative forms, and optional case matching; other conditions
+  test empty/nonempty cells or numeric greater/less than. Empty means an empty
+  value; trim whitespace first if spaces should count as empty. Filters hide
+  rows without deleting them. Editing and pasting use the visible rows only;
+  row numbers retain their positions in the full file. Clear filters to paste
+  beyond the visible rows. Column insertion/deletion, or undo/redo changing the
+  number of columns, clears filter and sort rules so they cannot target a
+  different column accidentally.
+- **Clean and replace:** choose visible data rows (default) or all data rows,
+  and all columns or the selected column. Trim whitespace removes only leading
+  and trailing whitespace. Remove duplicates keeps the first row in scope,
+  comparing exact case-sensitive values across the chosen columns. Hidden rows
+  remain untouched when the scope is visible rows. Each action is one undo step.
+- **Find/replace:** enter literal text and a replacement, optionally matching
+  case or the entire cell. Replace cell affects the selected cell; Replace all
+  affects every matching cell in the chosen cleanup scope. Empty replacement
+  removes the matching text. Search displays up to 10,000 matching cells, while
+  Replace all processes all matches. Match navigation visits visible rows.
+
+The normal download and **Open in CSV to Excel** include hidden rows. While
+filters are active, **Download filtered CSV** exports only matching rows and
+includes the header when enabled. A filtered download does not mark the complete
+document as downloaded. Filtering itself does not change the CSV or add an undo
+step; sorting and cleanup do.
+
+CSV edits stay in the current session. Download before closing or replacing the
+file; pending changes prompt before they are discarded. Editing supports complete
+files up to 64 MiB, 100,000 rows, 16,384 columns and 2 million cells including blank
+cells. Truncated viewer results cannot be edited or exported as a partial file.
+Malformed quoting and oversized pastes show an error without applying a partial
+range.
+
 ### Excel to CSV and CSV to Excel
 
 Under **Spreadsheets**, **Excel to CSV** saves a worksheet of an `.xlsx` or
@@ -758,8 +841,7 @@ A preview shows the first rows before you download.
 after the file (adjusted to Excel's sheet-name rules). The separator is
 detected from the first lines unless you choose one, and an Excel `sep=` first
 line is honored. Text is read as UTF-8 (with or without a byte order mark),
-UTF-16 with a byte order mark, or else Windows-1252. With **Turn numbers,
-dates and TRUE/FALSE into Excel values**, plain numbers become numbers, ISO
+UTF-16 with a byte order mark, or else Windows-1252. With **Automatically detect values in Auto columns**, plain numbers become numbers, ISO
 dates (`2026-11-07`), date-times and `h:mm:ss` times become dates and times,
 and `TRUE`/`FALSE` become logical values. Anything that would change stays
 text: numbers with leading zeros (`007`), numbers with more than 15
@@ -768,6 +850,38 @@ written another way. With **The first row holds column names**, that row
 stays text, is bold, is frozen while scrolling and gets filter buttons.
 Fields that start with `=` are always stored as text, never as formulas.
 Control characters Excel cannot store are removed and counted.
+
+Choose **Preview columns** before converting. The preview checks every row and
+shows the first eight rows of each file as **source value → Excel type and value**.
+Choose types independently for each column, then preview again to validate the
+new settings. Previous/Next columns pages through wide files twenty columns at
+a time; long sample values are labeled when shortened for display.
+
+- **Auto** uses the automatic-detection checkbox above. With detection off,
+  Auto columns remain text.
+- **Text** preserves identifiers, leading zeros and formula-like strings, and
+  sets Excel's text format.
+- **Number** accepts plain decimal or scientific notation, including leading
+  zeros (`007` becomes `7`). Currency symbols and thousands separators are
+  rejected. Values beyond Excel's 15-digit precision or numeric range must
+  use Text to preserve them.
+- **Date** accepts valid `YYYY-MM-DD` dates and ISO date-times from 1900 onward,
+  with at most millisecond precision. Ambiguous dates such as `03/04/2026`,
+  invalid calendar dates and timezone-qualified dates are rejected.
+- **Boolean** accepts TRUE/FALSE, YES/NO and 1/0, ignoring case.
+
+Explicit Number, Date and Boolean choices trim surrounding whitespace; empty
+values stay blank. Header cells stay text regardless of their column's choice.
+Invalid values are counted across the entire file, including beyond the sample,
+with the first twenty row/column locations shown per file. Conversion stays
+disabled until the current preview is valid, and the export independently checks
+explicit types again. Correct the source data or select a different type to
+resolve an error. The input CSV is preserved.
+
+Types follow their file when reordered, including files with identical names.
+Changing the separator resets column choices because the columns may change.
+Changing files, types or other settings cancels active work and invalidates the
+previous preview and output. Preview and conversion can both be cancelled.
 
 A workbook may be up to 64 MiB (512 MiB expanded); CSV files up to 64 MiB in
 total, 50 files, and Excel's limits of 1,048,576 rows, 16,384 columns and
@@ -1048,7 +1162,8 @@ separate. Results are packaged locally with `fflate` after every file succeeds.
 | `POST /api/spreadsheets/sheets` | `file` (`.xlsx` or `.xlsm`) | JSON: `sheets` (each `name` and `hidden`) and the `active` sheet index; chart sheets are left out |
 | `POST /api/spreadsheets/view` | `file` (`.xlsx`, `.xlsm`, `.csv` or `.tsv`), optional `sheet` (index; default the sheet the workbook opens on), `delimiter` (`auto`, `comma`, `semicolon`, `tab`; CSV only) | JSON: `sheets`, `sheet`, `rows` (each cell null, text, or `[shown text, "n"\|"b"\|"e"]` for numbers and dates, logical values and errors), `columns`, `truncated`, `formulas` and `values` as `[row, column, text]`, and `csv` (`delimiter`, `encoding`) for CSV files |
 | `POST /api/spreadsheets/csv` | `file`, optional `sheet` (`active`, `all` or a sheet index; default `active`), `delimiter` (`comma`, `semicolon`, `tab`), `bom` (default true) | `<name>.csv` (or `<name>_<sheet>.csv` from a workbook with several sheets), or `<name>_sheets.zip` for `all`; `X-Spreadsheet-Summary` JSON gives each sheet's `name`, `rows`, `columns` and the count of formulas saved without a result (`uncalculated`) |
-| `POST /api/spreadsheets/xlsx` | `files` (1–50 CSV/TSV files, in sheet order), optional `delimiter` (`auto`, `comma`, `semicolon`, `tab`), `detect_types` (default true), `header` (default true) | `<name>.xlsx` for one file or `combined.xlsx`; `X-Spreadsheet-Summary` JSON gives each sheet's `name`, `source`, `rows`, `columns`, `delimiter` and `encoding`, and the control characters `removed` |
+| `POST /api/spreadsheets/xlsx-preview` | Same files and options as `/api/spreadsheets/xlsx`; optional `start_columns` JSON list of zero-based preview column positions, one per file | JSON: `valid`, `removed`, and `files` with dimensions, encoding, column labels, eight sample rows, invalid-value counts and up to twenty error locations per file; validates all rows |
+| `POST /api/spreadsheets/xlsx` | `files` (1–50 CSV/TSV files, in sheet order), optional `delimiter` (`auto`, `comma`, `semicolon`, `tab`), `detect_types` (default true), `header` (default true), `column_types` (optional JSON list of per-file maps from zero-based column strings to `auto`, `text`, `number`, `date`, `boolean`) | `<name>.xlsx` for one file or `combined.xlsx`; `X-Spreadsheet-Summary` JSON gives each sheet's `name`, `source`, `rows`, `columns`, `delimiter` and `encoding`, and the control characters `removed` |
 | `POST /api/photo` | `file` (JPEG or PNG), `crop`, `width`, `height`, `dpi`, `max_kb` | `<name>_passport.jpg`, a JPEG of `width` × `height` pixels |
 | `POST /api/photo-sheet` | `file`, `crop`, `photo_width`, `photo_height`, `paper` | `<name>_passport_sheet.pdf`, with an `X-Copies` header |
 | `POST /api/photos/edit` | `files` (1 or more pictures), `edit` (JSON) | one edited picture, or a zip of them all, with `X-Results` (JSON: `name`, `before`, `after`, `width`, `height` per picture) |

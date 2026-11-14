@@ -5,8 +5,11 @@ import { useReceive } from '../lib/handoff'
 import { pdfPassword } from '../lib/passwords'
 import { formatSize, type PDFDocumentProxy } from '../lib/pdf'
 import { REDACTION_DPI, redactionProblem, renderRedactedPdf, type RedactionProgress } from '../lib/redactions'
+import { checkProjectPages, type ProjectStates } from '../lib/projects'
+import { useProject } from '../lib/useProject'
 import { usePdfTask } from '../lib/usePdfTask'
 import { useWindowDrop } from '../lib/windowDrop'
+import { ProjectControls } from './ProjectControls'
 import { Dropzone } from './Dropzone'
 import { PdfToolPreview } from './PdfToolPreview'
 import { RedactionPage } from './RedactionPage'
@@ -31,7 +34,18 @@ export function RedactTool({ active = true }: { active?: boolean }) {
   const [selectedId, setSelectedId] = useState('')
   const [progress, setProgress] = useState<RedactionProgress | null>(null)
   const task = usePdfTask(inspect, JSON.stringify({ areas, dpi }))
-  async function open(file: File) { setAreas([]); setPage(1); setSelectedId(''); setProgress(null); await task.open(file) }
+  const project = useProject('redact', task.file && task.data ? { tool: 'redact', file: task.file, state: { areas, dpi, page } } : null,
+    areas.length > 0 || dpi !== 150, (saved) => open(saved.file, saved.state))
+  async function open(file: File, saved?: ProjectStates['redact']) {
+    if (!saved) { if (!project.canReplace()) return false; project.reset() }
+    setAreas([]); setDpi(150); setPage(1); setSelectedId(''); setProgress(null)
+    return !!await task.open(file, (_data, doc) => {
+      if (!saved) return
+      checkProjectPages(saved, doc.numPages)
+      setAreas(saved.areas); setDpi(saved.dpi); setPage(saved.page)
+    })
+  }
+  function chooseAnother() { if (project.canReplace()) { project.reset(); task.clear() } }
   function change(next: Redaction[]) { task.invalidate(); setAreas(next) }
   function take(files: File[]) { const [file] = pickFiles(files, 'pdf').wanted; if (file) void open(file) }
   const dragging = useWindowDrop(take, active)
@@ -46,12 +60,14 @@ export function RedactTool({ active = true }: { active?: boolean }) {
   function add(area: Redaction) { change([...areas, area]); setSelectedId(area.id) }
   return <div className="space-y-5">
     {overlay}
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)} · {areas.length} redaction areas</p></div><button type="button" onClick={task.clear} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"><div className="min-w-0"><p className="truncate font-medium">{task.file.name}</p><p className="text-sm text-zinc-500">{formatSize(task.file.size)} · {areas.length} redaction areas</p></div><button type="button" onClick={chooseAnother} className="shrink-0 text-sm text-zinc-500">Choose another file</button></div>
     <p className="rounded-lg border border-zinc-200 bg-white p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">The export is rebuilt as page images after masking the marked areas. Original text, hidden content, attachments and metadata are removed. Text selection, links, form fields and bookmarks are also removed. All pages remain in the copy.</p>
     {!task.doc && !task.error && <p role="status" className="text-sm text-zinc-500">Reading PDF pages…</p>}
     {task.error && <ErrorMessage>{task.error}</ErrorMessage>}
     {task.file && !task.doc && task.error && <Button onClick={() => void open(task.file!)}>Retry opening</Button>}
     {task.doc && size && <>
+      <ProjectControls project={project} />
+      <p className="text-xs text-zinc-500">Saved projects include the original, unredacted PDF. Build and download the redacted copy to apply these marks permanently.</p>
       <fieldset disabled={task.busy} className="space-y-4 disabled:opacity-60">
         <legend className="sr-only">Redaction areas and resolution</legend>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

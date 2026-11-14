@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { readCsvSource, type CsvSource } from '../lib/csvEditor'
 import { viewSpreadsheet } from '../lib/api'
 import { FILE_KINDS, pickFiles } from '../lib/files'
 import { useHandoff, useReceive } from '../lib/handoff'
@@ -7,6 +8,7 @@ import { cellDetails, cellKey, cellName, cellText, columnWidths, estimateWidth, 
 import { CSV_DELIMITERS, MAX_WORKBOOK_BYTES, separatorName, sheetSize, type CsvDelimiter } from '../lib/spreadsheets'
 import { targetsFor } from '../lib/tools'
 import { useWindowDrop } from '../lib/windowDrop'
+import { CsvEditor } from './CsvEditor'
 import { Dropzone } from './Dropzone'
 import { ChevronDownIcon, ChevronUpIcon } from './icons'
 import { SheetGrid } from './SheetGrid'
@@ -23,8 +25,10 @@ function gridTextWidth(): (text: string) => number {
   return (text) => context.measureText(text).width
 }
 
-/** Shows one sheet of a workbook, or a CSV file, as a read-only grid. */
+/** Views workbook sheets and opens complete CSV files for editing. */
 export function SheetViewTool({ active = true }: { active?: boolean }) {
+  const [csvSource, setCsvSource] = useState<CsvSource | null>(null)
+  const [csvDirty, setCsvDirty] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [view, setView] = useState<SheetView | null>(null)
   // The sheet being opened while another is still shown.
@@ -72,7 +76,11 @@ export function SheetViewTool({ active = true }: { active?: boolean }) {
     }
   }
 
+  function canReplace() { return !csvDirty || window.confirm('Discard CSV changes that have not been downloaded?') }
+
   function open(next: File) {
+    if (!canReplace()) return
+    setCsvSource(null); setCsvDirty(false)
     cache.current.clear()
     setFile(next)
     setView(null)
@@ -82,6 +90,24 @@ export function SheetViewTool({ active = true }: { active?: boolean }) {
     if (!next.size) { pending.current?.abort(); setError('This file is empty. Choose a file with content.'); return }
     if (next.size > MAX_WORKBOOK_BYTES) { pending.current?.abort(); setError('Choose a file of 64 MB or smaller.'); return }
     void load(next, null, 'auto')
+  }
+
+  async function startEditing() {
+    if (!file || !view || loading) return
+    pending.current?.abort()
+    const controller = new AbortController()
+    pending.current = controller
+    setLoading(true); setError(null)
+    try {
+      const source = await readCsvSource(file, view)
+      if (!controller.signal.aborted) { setCsvDirty(false); setCsvSource(source) }
+    } catch (reason) { if (!controller.signal.aborted) setError((reason as Error).message) }
+    finally { if (pending.current === controller) { pending.current = null; setLoading(false) } }
+  }
+
+  function chooseAnother() {
+    if (!canReplace()) return
+    pending.current?.abort(); setFile(null); setView(null); setError(null); setNotice(null); setLoading(false); setCsvSource(null); setCsvDirty(false)
   }
 
   function take(files: File[]) {
@@ -125,6 +151,8 @@ export function SheetViewTool({ active = true }: { active?: boolean }) {
     </div>
   }
 
+  if (csvSource) return <>{overlay}<CsvEditor key={file.name} file={file} source={csvSource} onDirty={setCsvDirty} onClose={chooseAnother} /></>
+
   const isCsv = FILE_KINDS.csv.is(file)
   const targets = handoff ? targetsFor(file, 'sheet-view') : []
   const shownSheet = opening ?? view?.sheet ?? 0
@@ -142,7 +170,7 @@ export function SheetViewTool({ active = true }: { active?: boolean }) {
           {view ? `${sheetSize({ name: '', rows: view.rows.length, columns: view.columns })} · ` : ''}{formatSize(file.size)}
         </p>
       </div>
-      <button type="button" onClick={() => { pending.current?.abort(); setFile(null); setView(null); setError(null); setNotice(null); setLoading(false) }} className="shrink-0 text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
+      <button type="button" onClick={chooseAnother} className="shrink-0 text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
         Choose another file
       </button>
     </div>
@@ -193,7 +221,7 @@ export function SheetViewTool({ active = true }: { active?: boolean }) {
     </div>}
 
     {loading && <p role="status" className="text-sm text-zinc-500">{view ? 'Opening sheet…' : 'Opening spreadsheet…'}</p>}
-    {view?.csv && <p className="text-sm text-zinc-500">Read as {view.csv.encoding} text.</p>}
+    {view?.csv && <div className="flex flex-wrap items-center gap-3 text-sm"><p className="text-zinc-500">Read as {view.csv.encoding} text.</p><button type="button" disabled={loading || view.truncated} onClick={() => void startEditing()} className="rounded-md bg-rose-600 px-3 py-2 font-medium text-white disabled:opacity-40">Edit CSV</button>{view.truncated && <p className="text-zinc-500">Split this file into smaller parts to edit all its data.</p>}</div>}
     {view?.truncated && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
       This sheet is too large to show in full, so only its first {view.rows.length.toLocaleString('en-US')} rows are shown.
       {isCsv ? ' Search covers these rows only.' : ' Excel to CSV saves every row.'}

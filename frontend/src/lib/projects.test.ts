@@ -240,3 +240,51 @@ describe('Copy between PDFs projects', () => {
     expect(() => checkSourcePages(draft.state.elements, other(), 1)).not.toThrow()
   })
 })
+
+describe('document editing projects', () => {
+  const states: Pick<import('./projects').ProjectStates, 'forms' | 'form-builder' | 'redact' | 'bookmarks' | 'metadata' | 'stamps'> = {
+    forms: { values: { name: 'Unfinished answer', checkbox: true, radio: '' }, flatten: true, page: 2 },
+    'form-builder': { items: [
+      { id: 'new', type: 'choice', page: 2, x: 10, y: 20, width: 120, height: 25, name: '', label: '', required: true, multiline: false, maxLength: null, options: ['One', ''], editable: true, option: '' },
+      { id: 'deleted', kind: 'removed', fieldId: 'field-0', name: 'Old field' },
+    ], tool: 'choice', page: 2 },
+    redact: { areas: [{ id: 'area', page: 2, x: 10, y: 20, width: NaN, height: 30 }], dpi: 300, page: 2 },
+    bookmarks: { entries: [{ id: 'bookmark', sourceId: 'existing', title: '', page: null, level: 0 }], page: 2, original: true },
+    metadata: { changes: { title: '', author: null, subject: 'Draft' }, clearAll: true, page: 2 },
+    stamps: { spec: '1-', numbersOn: false, watermarkOn: true,
+      numbers: { position: 'bottom-center', family: 'sans', size: NaN, margin: 24, color: '#000000', start: 4, mode: 'selected', format: 'number' },
+      watermark: { position: 'center', family: 'serif', size: 48, margin: 24, color: '#000000', text: '', opacity: 0.5, rotation: -30 }, page: 2 },
+  }
+  for (const tool of Object.keys(states) as (keyof typeof states)[]) {
+    it(`persists and restores unfinished ${tool} work without passwords or output PDFs`, async () => {
+      const draft = { tool, file: file(), state: states[tool] } as ProjectDraft
+      rememberPdfPassword(draft.file, 'not-saved')
+      const summary = await saveProject(draft, 'Unfinished')
+      const stored = await readProject(summary.id)
+      const restored = restoreProject(stored.content)
+      expect(restored.draft.state).toEqual(states[tool])
+      expect(restored.draft.tool).toBe(tool)
+      expect(await restored.draft.file.text()).toBe('original PDF bytes')
+      expect(pdfPassword(restored.draft.file)).toBe('')
+      expect(stored.content.images).toEqual([])
+      expect(JSON.stringify(stored)).not.toContain('not-saved')
+      expect(() => checkProjectPages(restored.draft.state, 1)).toThrow('damaged')
+      expect(() => checkProjectPages(restored.draft.state, 2)).not.toThrow()
+      expect(() => validateProject({ ...stored.content, state: { ...stored.content.state, page: 0 } })).toThrow('damaged')
+      restored.dispose()
+    })
+  }
+
+  it('rejects malformed document drafts while accepting unfinished user input', () => {
+    const corrupt: Record<keyof typeof states, object> = {
+      forms: { values: { bad: {} } }, 'form-builder': { items: [{ id: 'bad', type: 'text', page: 1 }] },
+      redact: { areas: [{ id: 'bad', page: 1, x: '10', y: 0, width: 20, height: 20 }] },
+      bookmarks: { entries: [{ id: 'bad', page: 1, level: -1, title: '', sourceId: null }] },
+      metadata: { changes: { title: { bad: true } } }, stamps: { numbers: null },
+    }
+    for (const tool of Object.keys(states) as (keyof typeof states)[]) {
+      const content = serializeProject({ tool, file: file(), state: states[tool] } as ProjectDraft)
+      expect(() => validateProject({ ...content, state: { ...content.state, ...corrupt[tool] } })).toThrow('damaged')
+    }
+  })
+})

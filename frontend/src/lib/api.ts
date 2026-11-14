@@ -11,7 +11,7 @@ import type { MetadataChanges, MetadataSchema } from './metadata'
 import { validatePdfTarget } from './pdfTarget'
 import type { OfficeKind, OfficeStatus } from './office'
 import type { SheetView } from './sheetView'
-import { parseSummary, type CsvDelimiter, type CsvSummary, type WorkbookSheets, type WorkbookSummary } from './spreadsheets'
+import { parseSummary, type CsvDelimiter, type CsvSummary, type WorkbookSheets, type WorkbookSummary, type CsvColumnTypes, type CsvConversionPreview } from './spreadsheets'
 import { parsePhotoResults, type PhotoEdit, type PhotoInfo, type PhotoResult } from './photoEdits'
 
 export type SplitMode = 'ranges' | 'each' | 'extract'
@@ -275,15 +275,27 @@ export async function excelToCsv(file: File, options: CsvOptions, signal?: Abort
   return { file: output, summary: parseSummary<CsvSummary>(headers.get('x-spreadsheet-summary')) }
 }
 
-export type WorkbookOptions = { delimiter: CsvDelimiter | 'auto'; detectTypes: boolean; header: boolean }
+export type WorkbookOptions = { delimiter: CsvDelimiter | 'auto'; detectTypes: boolean; header: boolean; columnTypes?: CsvColumnTypes[] }
 
-/** One workbook with a worksheet per CSV file, in the order given. */
-export async function csvToExcel(files: File[], options: WorkbookOptions, signal?: AbortSignal): Promise<{ file: File; summary: WorkbookSummary | null }> {
+function workbookBody(files: File[], options: WorkbookOptions): FormData {
   const body = new FormData()
-  for (const f of files) body.append('files', f)
+  for (const file of files) body.append('files', file)
   body.append('delimiter', options.delimiter)
   body.append('detect_types', String(options.detectTypes))
   body.append('header', String(options.header))
+  if (options.columnTypes) body.append('column_types', JSON.stringify(options.columnTypes))
+  return body
+}
+
+export function previewCsvToExcel(files: File[], options: WorkbookOptions, startColumns: number[], signal?: AbortSignal): Promise<CsvConversionPreview> {
+  const body = workbookBody(files, options)
+  body.append('start_columns', JSON.stringify(startColumns))
+  return postForJson('/api/spreadsheets/xlsx-preview', body, 'Could not preview CSV conversion', signal)
+}
+
+/** One workbook with a worksheet per CSV file, in the order given. */
+export async function csvToExcel(files: File[], options: WorkbookOptions, signal?: AbortSignal): Promise<{ file: File; summary: WorkbookSummary | null }> {
+  const body = workbookBody(files, options)
   const fallback = files.length === 1 ? `${files[0].name.replace(/\.[^.]+$/, '')}.xlsx` : 'combined.xlsx'
   const { file, headers } = await upload('/api/spreadsheets/xlsx', body, fallback, signal)
   return { file, summary: parseSummary<WorkbookSummary>(headers.get('x-spreadsheet-summary')) }

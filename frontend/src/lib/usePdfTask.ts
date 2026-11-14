@@ -36,7 +36,7 @@ export function usePdfTask<T>(read: (file: File, doc: PDFDocumentProxy, signal: 
     closePdf(source.current); source.current = null
     setFile(null); setDoc(null); setData(null)
   }
-  async function open(next: File): Promise<T | null> {
+  async function open(next: File, accept?: (data: T, doc: PDFDocumentProxy) => void): Promise<T | null> {
     clear()
     const controller = new AbortController()
     opening.current = controller; setFile(next)
@@ -46,6 +46,8 @@ export function usePdfTask<T>(read: (file: File, doc: PDFDocumentProxy, signal: 
       source.current = loaded
       const metadata = await read(next, loaded, controller.signal)
       if (controller.signal.aborted) return null
+      // Restore only after inspecting the source, before exposing an editable draft.
+      accept?.(metadata, loaded)
       setDoc(loaded); setData(metadata)
       return metadata
     } catch (reason) {

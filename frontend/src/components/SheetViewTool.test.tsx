@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { File as NodeFile } from 'node:buffer'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -6,8 +7,8 @@ import { HandoffContext } from '../lib/handoff'
 import type { SheetView } from '../lib/sheetView'
 import { SheetViewTool } from './SheetViewTool'
 
-const mocks = vi.hoisted(() => ({ view: vi.fn(), send: vi.fn() }))
-vi.mock('../lib/api', async (original) => ({ ...await original<typeof import('../lib/api')>(), viewSpreadsheet: mocks.view }))
+const mocks = vi.hoisted(() => ({ view: vi.fn(), send: vi.fn(), save: vi.fn() }))
+vi.mock('../lib/api', async (original) => ({ ...await original<typeof import('../lib/api')>(), viewSpreadsheet: mocks.view, saveFile: mocks.save }))
 
 const sales: SheetView = {
   sheets: [{ name: 'Notes', hidden: false }, { name: 'Sales', hidden: false }, { name: 'Raw', hidden: true }], sheet: 1,
@@ -19,10 +20,10 @@ const notes: SheetView = { ...sales, sheet: 0, columns: 1, rows: [['Read me']], 
 
 let root: Root, container: HTMLDivElement
 const text = (selector: string) => [...container.querySelectorAll(selector)].map((node) => node.textContent)
-async function choose(name: string) {
+async function choose(name: string, content = 'x') {
   await act(async () => {
     const input = container.querySelector<HTMLInputElement>('input[type=file]')!
-    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['x'], name)] })
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([content], name)] })
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
 }
@@ -105,4 +106,43 @@ it('reads CSV files again with another separator and reports problems', async ()
   await choose('locked.xlsx')
   expect(container.querySelector('[role=alert]')!.textContent).toBe('This workbook is password protected.')
   expect(container.querySelector('[role=grid]')).toBeNull()
+})
+
+it('edits the complete CSV source and guards replacement while a cell is unfinished', async () => {
+  vi.stubGlobal('File', NodeFile)
+  vi.stubGlobal('confirm', vi.fn(() => false))
+  mocks.view.mockResolvedValue({ ...notes, sheet: 0, sheets: [{ name: 'list', hidden: false }], csv: { delimiter: 'comma', encoding: 'UTF-8' } })
+  await choose('list.csv', 'name,code,\nAlice,007,\n\n')
+  const click = async (text: string) => { await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === text)!.click()) }
+  await click('Edit CSV')
+  expect(container.querySelector('[role=grid]')!.getAttribute('aria-rowcount')).toBe('4')
+  expect(cell('B2').textContent).toBe('007')
+  expect(container.querySelector('[role=grid]')!.getAttribute('aria-colcount')).toBe('4')
+  await click('Edit cell A1')
+  const input = container.querySelector('textarea')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Changed')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click('Choose another file')
+  expect(window.confirm).toHaveBeenCalledOnce()
+  expect(container.querySelector('textarea')).not.toBeNull()
+  await act(async () => root.render(<HandoffContext value={{ delivery: { to: 'sheet-view', id: 1, file: new File(['new'], 'new.csv') }, send: mocks.send }}><SheetViewTool /></HandoffContext>))
+  expect(window.confirm).toHaveBeenCalledTimes(2)
+  expect(mocks.view).toHaveBeenCalledTimes(1)
+  await click('Download CSV')
+  expect(await mocks.save.mock.calls[0][0].text()).toBe('Changed,code,\r\nAlice,007,\r\n\r\n')
+  await click('Choose another file')
+  expect(window.confirm).toHaveBeenCalledTimes(2)
+  expect(container.querySelector('[role=grid]')).toBeNull()
+})
+
+it('keeps workbooks read-only and blocks editing a truncated CSV', async () => {
+  await choose('book.xlsx')
+  expect(container.querySelector('[role=grid]')!.getAttribute('aria-readonly')).toBe('true')
+  expect(container.textContent).not.toContain('Edit CSV')
+  await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Choose another file')!.click())
+  mocks.view.mockResolvedValue({ ...notes, csv: { delimiter: 'comma', encoding: 'UTF-8' }, truncated: true })
+  await choose('large.csv')
+  expect([...container.querySelectorAll('button')].find((button) => button.textContent === 'Edit CSV')!.disabled).toBe(true)
 })

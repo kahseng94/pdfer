@@ -441,19 +441,18 @@ async def excel_to_csv(
     return res
 
 
-@app.post("/api/spreadsheets/xlsx")
-async def csv_to_excel(
-    request: Request, files: Annotated[list[UploadFile], File()],
-    delimiter: Annotated[Literal["auto", "comma", "semicolon", "tab"], Form()] = "auto",
-    detect_types: Annotated[bool, Form()] = True,
-    header: Annotated[bool, Form()] = True,
-) -> Response:
-    """A workbook with one worksheet per CSV file, in the order sent.
+def _csv_settings(raw: str):
+    if not raw:
+        return None
+    if len(raw) > 2_000_000:
+        raise core.PdfToolError("Column type settings are too large. Convert fewer files at a time.")
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise core.PdfToolError("Column type settings must be valid JSON.") from None
 
-    `X-Spreadsheet-Summary` is JSON with each sheet's `name`, `source` file,
-    `rows`, `columns`, the `delimiter` and text `encoding` used, and `removed`:
-    control characters dropped because Excel cannot store them.
-    """
+
+async def _csv_uploads(files: list[UploadFile]):
     if len(files) > spreadsheets.MAX_CSV_FILES:
         raise core.PdfToolError(f"Choose at most {spreadsheets.MAX_CSV_FILES} CSV files at a time.")
     contents, total = [], 0
@@ -463,7 +462,43 @@ async def csv_to_excel(
         if total > spreadsheets.MAX_CSV_BYTES:
             raise core.PdfToolError("CSV files must be 64 MB or smaller in total. Convert fewer files at a time.")
         contents.append((_upload_name(upload, f"File {index + 1}.csv"), data))
-    result = await _cancellable(request, spreadsheets.to_xlsx, contents, delimiter, detect_types, header)
+    return contents
+
+
+@app.post("/api/spreadsheets/xlsx-preview")
+async def csv_excel_preview(
+    request: Request, files: Annotated[list[UploadFile], File()],
+    delimiter: Annotated[Literal["auto", "comma", "semicolon", "tab"], Form()] = "auto",
+    detect_types: Annotated[bool, Form()] = True,
+    header: Annotated[bool, Form()] = True,
+    column_types: Annotated[str, Form()] = "",
+    start_columns: Annotated[str, Form()] = "",
+) -> Response:
+    contents = await _csv_uploads(files)
+    result = await _cancellable(request, spreadsheets.preview_xlsx, contents, delimiter, detect_types, header,
+                                _csv_settings(column_types), _csv_settings(start_columns))
+    if result is None:
+        return Response(status_code=499)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/spreadsheets/xlsx")
+async def csv_to_excel(
+    request: Request, files: Annotated[list[UploadFile], File()],
+    delimiter: Annotated[Literal["auto", "comma", "semicolon", "tab"], Form()] = "auto",
+    detect_types: Annotated[bool, Form()] = True,
+    header: Annotated[bool, Form()] = True,
+    column_types: Annotated[str, Form()] = "",
+) -> Response:
+    """A workbook with one worksheet per CSV file, in the order sent.
+
+    `X-Spreadsheet-Summary` is JSON with each sheet's `name`, `source` file,
+    `rows`, `columns`, the `delimiter` and text `encoding` used, and `removed`:
+    control characters dropped because Excel cannot store them.
+    """
+    contents = await _csv_uploads(files)
+    result = await _cancellable(request, spreadsheets.to_xlsx, contents, delimiter, detect_types, header,
+                                column_types=_csv_settings(column_types))
     if result is None:
         return Response(status_code=499)
     workbook, summary = result

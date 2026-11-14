@@ -11,6 +11,7 @@ import datetime
 import io
 import math
 import re
+import sys
 import zipfile
 from collections import Counter
 from collections.abc import Callable
@@ -372,15 +373,67 @@ def _rows(text: str, separator: str, name: str):
         raise PdfToolError(f"Line {reader.line_num} of {name} could not be read: {detail}.") from None
 
 
-def to_xlsx(files: list[tuple[str, bytes]], delimiter: str = "auto", detect_types: bool = True,
-            header: bool = True, cancelled: Callable[[], bool] = _never) -> tuple[bytes, dict]:
-    """Put each CSV file on its own worksheet of a new workbook, in the order given.
+COLUMN_TYPES = {"auto", "text", "number", "date", "boolean"}
+PREVIEW_COLUMNS = 20
+PREVIEW_ROWS = 8
+_EXPLICIT_NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 
-    `delimiter` is "auto" or one of DELIMITERS. With `detect_types`, fields
-    become numbers, dates and logical values where that loses nothing; without
-    it every field stays text. `header` makes the first row bold, keeps it in
-    view while scrolling and adds filter buttons.
-    """
+
+def column_type_settings(value, count: int) -> list[dict[int, str]]:
+    if value is None:
+        return [{} for _ in range(count)]
+    if not isinstance(value, list) or len(value) != count:
+        raise PdfToolError("Column types must have one mapping per CSV file, in file order.")
+    result = []
+    for mapping in value:
+        if not isinstance(mapping, dict) or len(mapping) > MAX_COLUMNS:
+            raise PdfToolError("Invalid column type settings.")
+        columns = {}
+        for key, kind in mapping.items():
+            if not isinstance(key, str) or not re.fullmatch(r"0|[1-9]\d{0,4}", key) or int(key) >= MAX_COLUMNS:
+                raise PdfToolError("Column indexes must be from 0 to 16383.")
+            if not isinstance(kind, str) or kind not in COLUMN_TYPES:
+                raise PdfToolError("Choose Auto, Text, Number, Date or Boolean for each column.")
+            columns[int(key)] = kind
+        result.append(columns)
+    return result
+
+
+def _column_value(text: str, kind: str, detect_types: bool, is_header: bool):
+    if is_header or kind == "text":
+        return text or None
+    if kind == "auto":
+        return typed_value(text) if detect_types else (text or None)
+    plain = text.strip()
+    if not plain:
+        return None
+    if kind == "number":
+        if not _EXPLICIT_NUMBER.fullmatch(plain):
+            raise ValueError("Use a plain number with a decimal point, without currency symbols or thousands separators.")
+        if _significant_digits(plain) > MAX_DIGITS:
+            raise ValueError("This number exceeds Excel’s 15-digit precision. Choose Text to preserve it.")
+        value = float(plain)
+        # Excel does not support infinity or denormalized numbers; reject underflow too.
+        nonzero = any(char in "123456789" for char in re.split("[eE]", plain)[0])
+        if not math.isfinite(value) or (nonzero and abs(value) < sys.float_info.min):
+            raise ValueError("This number is outside Excel’s numeric range. Choose Text to preserve it.")
+        return value
+    if kind == "boolean":
+        values = {"TRUE": True, "FALSE": False, "YES": True, "NO": False, "1": True, "0": False}
+        if plain.upper() not in values:
+            raise ValueError("Use TRUE/FALSE, YES/NO, or 1/0 for Boolean values.")
+        return values[plain.upper()]
+    if kind == "date":
+        value = typed_value(plain)
+        if not isinstance(value, (datetime.date, datetime.datetime)):
+            raise ValueError("Use a valid YYYY-MM-DD date or YYYY-MM-DD HH:MM:SS date-time from 1900 onward.")
+        if isinstance(value, datetime.datetime) and value.microsecond % 1000:
+            raise ValueError("Use at most millisecond precision for Excel date-times.")
+        return value
+    raise ValueError("Unknown column type.")
+
+
+def _csv_inputs(files, delimiter):
     if not files:
         raise PdfToolError("Choose at least one CSV file.")
     if len(files) > MAX_CSV_FILES:
@@ -389,6 +442,97 @@ def to_xlsx(files: list[tuple[str, bytes]], delimiter: str = "auto", detect_type
         raise PdfToolError("Choose automatic, comma, semicolon or tab as the separator.")
     if sum(len(data) for _, data in files) > MAX_CSV_BYTES:
         raise PdfToolError("CSV files must be 64 MB or smaller in total. Convert fewer files at a time.")
+
+
+def _preview_value(value):
+    if value is None:
+        return "blank", ""
+    if isinstance(value, bool):
+        return "boolean", "TRUE" if value else "FALSE"
+    if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
+        return "date", value.isoformat(sep=" ") if isinstance(value, datetime.datetime) else value.isoformat()
+    if isinstance(value, (int, float)):
+        return "number", cell_text(value)
+    return "text", value
+
+
+def preview_xlsx(files: list[tuple[str, bytes]], delimiter: str = "auto", detect_types: bool = True,
+                 header: bool = True, column_types=None, start_columns=None, cancelled: Callable[[], bool] = _never) -> dict:
+    """Validate all records; return a bounded sample of their actual converted types and values."""
+    _csv_inputs(files, delimiter)
+    settings = column_type_settings(column_types, len(files))
+    starts = [0] * len(files) if start_columns is None else start_columns
+    if not isinstance(starts, list) or len(starts) != len(files) or any(type(start) is not int or not 0 <= start < MAX_COLUMNS for start in starts):
+        raise PdfToolError("Preview column positions must match the CSV files.")
+    report = {"files": [], "valid": True, "removed": 0}
+    for number, (filename, data) in enumerate(files):
+        name = Path(filename).name or f"File {number + 1}"
+        if cancelled():
+            raise Cancelled
+        if not data.strip():
+            raise PdfToolError(f"{name} is empty. Choose a CSV file with content.")
+        text, separator, encoding = _read_csv(data, name, delimiter)
+        start = starts[number]
+        entry = {"source": name, "rows": 0, "columns": 0, "startColumn": start, "labels": [], "samples": [],
+                 "invalid": 0, "errors": [], "delimiter": _DETECTED.get(separator, "other"), "encoding": encoding}
+        for index, row in enumerate(_rows(text, separator, name)):
+            if index % 500 == 0 and cancelled():
+                raise Cancelled
+            if index >= MAX_ROWS:
+                raise PdfToolError(f"{name} has more rows than an Excel sheet can hold ({MAX_ROWS:,}). Split it first.")
+            if len(row) > MAX_COLUMNS:
+                raise PdfToolError(f"Line {index + 1} of {name} has more columns than an Excel sheet can hold ({MAX_COLUMNS:,}).")
+            if index == 0 and header:
+                entry["labels"] = [field[:120] for field in row[start:start + PREVIEW_COLUMNS]]
+            sample = []
+            for column, field in enumerate(row):
+                cleaned = ILLEGAL_CHARACTERS_RE.sub("", field)
+                report["removed"] += len(field) - len(cleaned)
+                if len(cleaned) > MAX_CELL_CHARS:
+                    raise PdfToolError(f"Line {index + 1} of {name} has a cell longer than Excel allows (32,767 characters).")
+                message = None
+                try:
+                    value = _column_value(cleaned, settings[number].get(column, "auto"), detect_types, header and index == 0)
+                    kind, shown = _preview_value(value)
+                except ValueError as error:
+                    message = str(error)
+                    kind, shown = "invalid", ""
+                    entry["invalid"] += 1
+                    if len(entry["errors"]) < 20:
+                        entry["errors"].append({"row": index + 1, "column": column, "message": message})
+                if index < PREVIEW_ROWS and start <= column < start + PREVIEW_COLUMNS:
+                    sample.append({"raw": field[:240], "value": shown[:240], "type": kind, "error": message,
+                                   "shortened": len(field) > 240 or len(shown) > 240})
+            if index < PREVIEW_ROWS:
+                entry["samples"].append({"row": index + 1, "cells": sample})
+            entry["rows"] += 1
+            entry["columns"] = max(entry["columns"], len(row))
+        if not entry["rows"]:
+            raise PdfToolError(f"{name} has no rows. Choose a CSV file with content.")
+        if any(column >= entry["columns"] for column in settings[number]):
+            raise PdfToolError(f"Column type settings refer to a column that does not exist in {name}. Reset its column types.")
+        report["valid"] = report["valid"] and not entry["invalid"]
+        report["files"].append(entry)
+    return report
+
+
+def to_xlsx(files: list[tuple[str, bytes]], delimiter: str = "auto", detect_types: bool = True,
+            header: bool = True, cancelled: Callable[[], bool] = _never, column_types=None) -> tuple[bytes, dict]:
+    """Put each CSV file on its own worksheet of a new workbook, in the order given.
+
+    `delimiter` is "auto" or one of DELIMITERS. With `detect_types`, fields
+    become numbers, dates and logical values where that loses nothing; without
+    it every field stays text. `header` makes the first row bold, keeps it in
+    view while scrolling and adds filter buttons.
+    """
+    _csv_inputs(files, delimiter)
+    settings = column_type_settings(column_types, len(files))
+    if any(settings):
+        preview = preview_xlsx(files, delimiter, detect_types, header, column_types, cancelled=cancelled)
+        for entry in preview["files"]:
+            if entry["invalid"]:
+                error = entry["errors"][0]
+                raise PdfToolError(f"{entry['source']} · row {error['row']}, column {get_column_letter(error['column'] + 1)}: {error['message']}")
     workbook = openpyxl.Workbook(write_only=True)
     bold = Font(bold=True)
     used: set[str] = set()
@@ -417,17 +561,20 @@ def to_xlsx(files: list[tuple[str, bytes]], delimiter: str = "auto", detect_type
             if len(row) > MAX_COLUMNS:
                 raise PdfToolError(f"Line {index + 1} of {name} has more columns than an Excel sheet can hold ({MAX_COLUMNS:,}).")
             cells = []
-            for field in row:
+            for column, field in enumerate(row):
                 cleaned = ILLEGAL_CHARACTERS_RE.sub("", field)
                 if len(cleaned) != len(field):
                     summary["removed"] += len(field) - len(cleaned)
                 if len(cleaned) > MAX_CELL_CHARS:
                     raise PdfToolError(f"Line {index + 1} of {name} has a cell longer than Excel allows (32,767 characters).")
-                value = typed_value(cleaned) if detect_types and not (header and index == 0) else (cleaned or None)
+                kind = settings[number - 1].get(column, "auto")
+                value = _column_value(cleaned, kind, detect_types, header and index == 0)
                 cell = WriteOnlyCell(sheet, value=value)
                 if isinstance(value, str):
                     # Text that starts with "=" stays text; it never becomes a formula.
                     cell.data_type = "s"
+                    if kind == "text":
+                        cell.number_format = "@"
                 if header and index == 0:
                     cell.font = bold
                 cells.append(cell)

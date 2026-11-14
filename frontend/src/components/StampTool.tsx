@@ -7,9 +7,12 @@ import { closePdf, formatSize, type PDFDocumentProxy } from '../lib/pdf'
 import { pagesIn, parseSpec, toSpec } from '../lib/ranges'
 import { useResult } from '../lib/result'
 import { DEFAULT_NUMBERS, DEFAULT_WATERMARK, NUMBER_FORMATS, STAMP_POSITIONS, numberText, stampProblem, type NumberSettings, type StampSettings, type StampStyle, type WatermarkSettings } from '../lib/stamps'
+import { checkProjectPages, type ProjectStates } from '../lib/projects'
+import { useProject } from '../lib/useProject'
 import { usePdfLoader } from '../lib/usePdfLoader'
 import { useWindowDrop } from '../lib/windowDrop'
 import { DocumentPreview } from './DocumentPreview'
+import { ProjectControls } from './ProjectControls'
 import { Dropzone } from './Dropzone'
 import { CheckIcon } from './icons'
 import { PageThumbnail } from './PageThumbnail'
@@ -80,18 +83,34 @@ export function StampTool({ active = true }: { active?: boolean }) {
     setRendered(null)
   }
 
-  async function open(next: File) {
+  const project = useProject('stamps', file && doc ? { tool: 'stamps', file, state: { spec, numbersOn, watermarkOn, numbers, watermark, page } } : null,
+    spec !== (total === 1 ? '1' : `1-${total}`) || !numbersOn || watermarkOn
+      || JSON.stringify(numbers) !== JSON.stringify(DEFAULT_NUMBERS) || JSON.stringify(watermark) !== JSON.stringify(DEFAULT_WATERMARK),
+    (saved) => open(saved.file, saved.state))
+  function chooseAnother() { if (project.canReplace()) { project.reset(); reset() } }
+
+  async function open(next: File, saved?: ProjectStates['stamps']) {
+    if (!saved) { if (!project.canReplace()) return false; project.reset() }
     reset()
+    setNumbersOn(true); setWatermarkOn(false); setNumbers({ ...DEFAULT_NUMBERS }); setWatermark({ ...DEFAULT_WATERMARK })
     const current = version.current
     setFile(next)
     try {
       const loaded = await loader.load(next)
-      if (version.current !== current) { closePdf(loaded); return }
+      if (version.current !== current) { closePdf(loaded); return false }
+      if (saved) {
+        try { checkProjectPages(saved, loaded.numPages) } catch (error) { closePdf(loaded); throw error }
+      }
       documentRef.current = loaded
       setDoc(loaded)
-      setSpec(loaded.numPages === 1 ? '1' : `1-${loaded.numPages}`)
+      setSpec(saved?.spec ?? (loaded.numPages === 1 ? '1' : `1-${loaded.numPages}`))
+      if (saved) {
+        setNumbersOn(saved.numbersOn); setWatermarkOn(saved.watermarkOn); setNumbers(saved.numbers); setWatermark(saved.watermark); setPage(saved.page)
+      }
+      return true
     } catch (err) {
       if (version.current === current) setError((err as Error).message)
+      return false
     }
   }
 
@@ -147,11 +166,12 @@ export function StampTool({ active = true }: { active?: boolean }) {
           <p className="text-sm text-zinc-500">{doc ? `${total} ${total === 1 ? 'page' : 'pages'} · ` : ''}{formatSize(file.size)}</p>
           {doc && pdfPassword(file) && <p className="text-sm text-zinc-500">The saved PDF will keep this file’s password.</p>}
         </div>
-        <button type="button" onClick={reset} className="shrink-0 text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">Choose another file</button>
+        <button type="button" onClick={chooseAnother} className="shrink-0 text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">Choose another file</button>
       </div>
       {!doc && !error && <p role="status" className="text-sm text-zinc-500">Opening PDF…</p>}
 
       {doc && <>
+        <ProjectControls project={project} />
         <fieldset disabled={busy} className="space-y-5 disabled:opacity-60">
           <legend className="sr-only">Numbers and watermark settings</legend>
           <div className="grid gap-2 sm:grid-cols-2">

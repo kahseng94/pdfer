@@ -389,3 +389,118 @@ def test_api_views_a_sheet(client):
     assert csv_response.json()["csv"]["delimiter"] == "tab"
     bad = client.post("/api/spreadsheets/view", files={"file": ("old.xls", spreadsheets._OLE_MAGIC)})
     assert bad.status_code == 400 and ".xlsx" in bad.json()["detail"]
+
+# Explicit CSV column types and pre-conversion preview ----------------------------
+
+def test_column_types_override_auto_detection_and_preview_matches_excel():
+    files = [("types.csv", b"ID,Count,When,Enabled,Keep\n007,0007,2026-11-13,yes,=1+1\n008,2.5,2026-11-13 10:30:45,false,2026-01-02\n,,,,\n")]
+    types = [{"0": "text", "1": "number", "2": "date", "3": "boolean", "4": "text"}]
+    preview = spreadsheets.preview_xlsx(files, detect_types=False, column_types=types)
+    assert preview["valid"]
+    assert [cell["type"] for cell in preview["files"][0]["samples"][0]["cells"]] == ["text"] * 5
+    samples = preview["files"][0]["samples"][1]["cells"]
+    assert [(cell["type"], cell["value"]) for cell in samples] == [("text", "007"), ("number", "7"), ("date", "2026-11-13"), ("boolean", "TRUE"), ("text", "=1+1")]
+    output, _ = spreadsheets.to_xlsx(files, detect_types=False, column_types=types)
+    sheet = openpyxl.load_workbook(BytesIO(output)).active
+    assert [cell.value for cell in sheet[2]] == ["007", 7, datetime.datetime(2026, 11, 13), True, "=1+1"]
+    assert [cell.data_type for cell in sheet[2]] == ["s", "n", "d", "b", "s"]
+    assert sheet["A2"].number_format == "@"
+    assert sheet["D3"].value is False
+    assert [cell["type"] for cell in preview["files"][0]["samples"][3]["cells"]] == ["blank"] * 5
+    with zipfile.ZipFile(BytesIO(output)) as archive:
+        assert b"<f>" not in archive.read("xl/worksheets/sheet1.xml")
+
+
+@pytest.mark.parametrize("kind,value,reason", [
+    ("number", "4111111111111111", "15-digit"), ("number", "1e999", "numeric range"),
+    ("number", "1e-999", "numeric range"), ("number", "1e-310", "numeric range"),
+    ("number", "1,234", "plain number"), ("number", "=1+1", "plain number"),
+    ("date", "03/04/2026", "YYYY-MM-DD"), ("date", "2026-02-30", "YYYY-MM-DD"),
+    ("date", "1899-01-01", "1900"), ("date", "2026-01-01 00:00:00.123456", "millisecond"),
+    ("boolean", "maybe", "TRUE/FALSE"),
+])
+def test_invalid_explicit_values_are_reported_and_block_conversion(kind, value, reason):
+    escaped = value.replace('"', '""')
+    files = [("bad.csv", f'Field\n"{escaped}"\n'.encode())]
+    settings = [{"0": kind}]
+    preview = spreadsheets.preview_xlsx(files, column_types=settings)
+    assert not preview["valid"]
+    entry = preview["files"][0]
+    assert entry["invalid"] == 1
+    assert entry["errors"][0]["row"] == 2
+    assert entry["errors"][0]["column"] == 0
+    assert reason in entry["errors"][0]["message"]
+    with pytest.raises(PdfToolError, match=reason):
+        spreadsheets.to_xlsx(files, column_types=settings)
+
+
+def test_preview_checks_all_rows_but_bounds_samples_and_reports():
+    files = [("many.csv", ("Value\n" + "1\n" * 10 + "bad\n" * 30).encode())]
+    preview = spreadsheets.preview_xlsx(files, column_types=[{"0": "number"}])
+    entry = preview["files"][0]
+    assert entry["rows"] == 41 and len(entry["samples"]) == 8
+    assert entry["invalid"] == 30 and len(entry["errors"]) == 20
+    assert entry["errors"][0]["row"] == 12
+    assert not preview["valid"]
+    with pytest.raises(PdfToolError, match="row 12, column A"):
+        spreadsheets.to_xlsx(files, column_types=[{"0": "number"}])
+
+
+def test_preview_column_paging_ragged_rows_and_long_values():
+    fields = [str(number) for number in range(25)]
+    files = [("wide.csv", (",".join(fields) + "\n" + ",".join(["007"] * 24 + ["x" * 500]) + "\nshort\n").encode())]
+    entry = spreadsheets.preview_xlsx(files, column_types=[{"20": "text"}], start_columns=[20])["files"][0]
+    assert entry["columns"] == 25 and entry["labels"] == fields[20:]
+    assert len(entry["samples"][1]["cells"]) == 5
+    assert entry["samples"][1]["cells"][0]["value"] == "007"
+    assert entry["samples"][1]["cells"][4]["shortened"]
+    assert len(entry["samples"][1]["cells"][4]["raw"]) == 240
+    assert entry["samples"][2]["cells"] == []
+
+
+def test_types_belong_to_each_file_even_when_filenames_match():
+    files = [("same.csv", b"Code\n007"), ("same.csv", b"Code\n008")]
+    settings = [{"0": "text"}, {"0": "number"}]
+    result, _ = spreadsheets.to_xlsx(files, column_types=settings)
+    assert read_xlsx(result) == {"same": [("Code",), ("007",)], "same (2)": [("Code",), (8,)]}
+    result, _ = spreadsheets.to_xlsx(files[::-1], column_types=settings[::-1])
+    assert read_xlsx(result) == {"same": [("Code",), (8,)], "same (2)": [("Code",), ("007",)]}
+
+
+@pytest.mark.parametrize("settings", [{}, [], ["text"], [{"-1": "text"}], [{"01": "text"}], [{"16384": "text"}], [{"0": "formula"}], [{"0": []}], [{"2": "text"}]])
+def test_malformed_or_nonexistent_column_types_are_rejected(settings):
+    files = [("data.csv", b"Header\n007")]
+    with pytest.raises(PdfToolError):
+        spreadsheets.preview_xlsx(files, column_types=settings)
+    with pytest.raises(PdfToolError):
+        spreadsheets.to_xlsx(files, column_types=settings)
+
+
+def test_preview_respects_no_header_default_types_control_cleanup_and_cancellation():
+    files = [("data.csv", b"007,1,TRUE\na\x01b,,\n")]
+    preview = spreadsheets.preview_xlsx(files, detect_types=False, header=False, column_types=[{"1": "number", "2": "boolean"}])
+    assert preview["removed"] == 1
+    assert preview["files"][0]["labels"] == []
+    assert [cell["type"] for cell in preview["files"][0]["samples"][0]["cells"]] == ["text", "number", "boolean"]
+    assert preview["files"][0]["samples"][1]["cells"][0]["value"] == "ab"
+    with pytest.raises(spreadsheets.Cancelled):
+        spreadsheets.preview_xlsx(files, cancelled=lambda: True)
+
+
+def test_api_previews_and_enforces_column_types(client):
+    files = [("files", ("types.csv", b"Code,Enabled\n007,yes\n", "text/csv"))]
+    options = {"column_types": json.dumps([{"0": "number", "1": "boolean"}]), "start_columns": "[0]"}
+    response = client.post("/api/spreadsheets/xlsx-preview", files=files, data=options)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    assert response.json()["valid"]
+    assert response.json()["files"][0]["samples"][1]["cells"][0]["value"] == "7"
+    output = client.post("/api/spreadsheets/xlsx", files=files, data=options)
+    assert output.status_code == 200
+    assert read_xlsx(output.content)["types"][1] == (7, True)
+    for endpoint in ("xlsx-preview", "xlsx"):
+        bad = client.post(f"/api/spreadsheets/{endpoint}", files=files, data={"column_types": "broken"})
+        assert bad.status_code == 400
+        invalid = client.post(f"/api/spreadsheets/{endpoint}", files=files, data={"column_types": '[{"1":"number"}]'})
+        assert invalid.status_code == (200 if endpoint == "xlsx-preview" else 400)
+    wrong_page = client.post("/api/spreadsheets/xlsx-preview", files=files, data={"start_columns": "[true]"})
+    assert wrong_page.status_code == 400

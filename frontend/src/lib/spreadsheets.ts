@@ -77,3 +77,17 @@ export function csvRows(text: string, delimiter: string, limit: number): string[
   if ((field || row.length) && rows.length < limit) { row.push(field); rows.push(row) }
   return rows
 }
+
+
+export type CsvColumnType = 'auto' | 'text' | 'number' | 'date' | 'boolean'
+export type CsvColumnTypes = Record<string, CsvColumnType>
+export type CsvConversionCell = { raw: string; value: string; type: CsvColumnType | 'blank' | 'invalid'; error: string | null; shortened: boolean }
+export type CsvConversionPreview = {
+  valid: boolean; removed: number
+  files: {
+    source: string; rows: number; columns: number; startColumn: number; labels: string[]
+    delimiter: CsvDelimiter | 'pipe' | 'other'; encoding: string
+    samples: { row: number; cells: CsvConversionCell[] }[]
+    invalid: number; errors: { row: number; column: number; message: string }[]
+  }[]
+}

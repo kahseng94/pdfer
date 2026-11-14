@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { csvToExcel, excelToCsv, readWorkbookSheets } from './api'
+import { csvToExcel, excelToCsv, readWorkbookSheets, previewCsvToExcel } from './api'
 import { pickFiles } from './files'
 import { csvRows, parseSummary, separatorName, sheetSize } from './spreadsheets'
 import { targetsFor } from './tools'
@@ -81,4 +81,22 @@ describe('spreadsheet API', () => {
     expect(made.file.name).toBe('combined.xlsx')
     expect(made.summary).toBeNull()
   })
+})
+
+
+it('posts type mappings and column paging with the same options for preview and export', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ valid: true, files: [], removed: 0 }))).mockResolvedValueOnce(new Response('xlsx'))
+  vi.stubGlobal('fetch', fetch)
+  const files = [new File(['a'], 'same.csv'), new File(['b'], 'same.csv')]
+  const options = { delimiter: 'auto' as const, detectTypes: true, header: false, columnTypes: [{ '0': 'text' as const }, { '0': 'number' as const }] }
+  const signal = new AbortController().signal
+  await previewCsvToExcel(files, options, [0, 20], signal)
+  await csvToExcel(files, options, signal)
+  expect(fetch.mock.calls[0][0]).toBe('/api/spreadsheets/xlsx-preview')
+  for (const [, request] of fetch.mock.calls) {
+    expect(request.signal).toBe(signal)
+    expect(request.body.getAll('files')).toEqual(files)
+    expect(JSON.parse(request.body.get('column_types'))).toEqual(options.columnTypes)
+  }
+  expect(JSON.parse(fetch.mock.calls[0][1].body.get('start_columns'))).toEqual([0, 20])
 })

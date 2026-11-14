@@ -1,6 +1,10 @@
 import type { Element, ImageElement, RegionElement, Style } from './edits'
 import type { OrganizeItem, OrganizeSettings } from './organize'
 import type { SignaturePlacement } from './signatures'
+import type { BookmarkEntry, FormValue, Redaction } from './documentTools'
+import type { BuilderItem, BuilderTool } from './formBuilder'
+import type { MetadataChanges } from './metadata'
+import { NUMBER_FORMATS, STAMP_POSITIONS, type NumberSettings, type WatermarkSettings } from './stamps'
 
 export type ProjectStates = {
   edit: { elements: Element[]; style: Style; zoom: number }
@@ -8,6 +12,12 @@ export type ProjectStates = {
   'copy-pdf': { elements: Element[]; style: Style; zoom: number }
   organize: { items: OrganizeItem[]; selected: string[]; settings: OrganizeSettings; referenceId: string }
   signatures: { elements: SignaturePlacement[]; page: number; assetId: string | null }
+  forms: { values: Record<string, FormValue>; flatten: boolean; page: number }
+  'form-builder': { items: BuilderItem[]; tool: BuilderTool; page: number }
+  redact: { areas: Redaction[]; dpi: number; page: number }
+  bookmarks: { entries: BookmarkEntry[]; page: number; original: boolean }
+  metadata: { changes: MetadataChanges; clearAll: boolean; page: number }
+  stamps: { spec: string; numbersOn: boolean; watermarkOn: boolean; numbers: NumberSettings; watermark: WatermarkSettings; page: number }
 }
 export type ProjectTool = keyof ProjectStates
 export type ProjectDraft<T extends ProjectTool = ProjectTool> = {
@@ -23,7 +33,10 @@ type StoredImage = Omit<ImageElement, 'file' | 'url'> & { image: number }
 type StoredRegion = Omit<RegionElement, 'sourceFile'> & { sourceDocument?: number }
 type StoredElement = Exclude<Element, ImageElement | RegionElement> | StoredImage | StoredRegion
 type StoredSignature = Omit<SignaturePlacement, 'file' | 'url'> & { image: number }
+type DocumentTool = Exclude<ProjectTool, 'edit' | 'copy-pdf' | 'organize' | 'signatures'>
+type DocumentState = { [K in DocumentTool]: { tool: K; state: ProjectStates[K] } }[DocumentTool]
 type StoredState =
+  | DocumentState
   | { tool: 'edit' | 'copy-pdf'; state: Omit<ProjectStates['edit'], 'elements'> & { elements: StoredElement[] } }
   | { tool: 'organize'; state: ProjectStates['organize'] }
   | { tool: 'signatures'; state: Omit<ProjectStates['signatures'], 'elements'> & { elements: StoredSignature[] } }
@@ -66,6 +79,12 @@ export function serializeProject(draft: ProjectDraft): ProjectContent {
     case 'edit': case 'copy-pdf': return { ...base, tool: draft.tool, state: { ...draft.state, elements: draft.state.elements.map((el) => el.type === 'image' ? image(el) : el.type === 'region' ? region(el) : el) } }
     case 'signatures': return { ...base, tool: draft.tool, state: { ...draft.state, elements: draft.state.elements.map(image) } }
     case 'organize': return { ...base, tool: draft.tool, state: draft.state }
+    case 'forms': return { ...base, tool: draft.tool, state: draft.state }
+    case 'form-builder': return { ...base, tool: draft.tool, state: draft.state }
+    case 'redact': return { ...base, tool: draft.tool, state: draft.state }
+    case 'bookmarks': return { ...base, tool: draft.tool, state: draft.state }
+    case 'metadata': return { ...base, tool: draft.tool, state: draft.state }
+    case 'stamps': return { ...base, tool: draft.tool, state: draft.state }
   }
 }
 
@@ -83,6 +102,42 @@ function object(value: unknown): value is Record<string, unknown> { return !!val
 function numbers(value: Record<string, unknown>, keys: string[]): boolean { return keys.every((key) => typeof value[key] === 'number' && Number.isFinite(value[key])) }
 function strings(value: unknown): value is string[] { return Array.isArray(value) && value.every((item) => typeof item === 'string') }
 function storedFile(value: unknown): boolean { return object(value) && value.blob instanceof Blob && typeof value.name === 'string' && numbers(value, ['lastModified']) }
+const pageNumber = (value: unknown) => Number.isInteger(value) && (value as number) >= 1
+// Drafts may contain blank numeric inputs (NaN), empty titles or invalid ranges.
+// Validate their storage shape here; the tools validate them again before export.
+const draftNumbers = (value: Record<string, unknown>, keys: string[]) => keys.every((key) => typeof value[key] === 'number')
+const uniqueItems = (value: unknown): value is Record<string, unknown>[] => Array.isArray(value)
+  && value.every((entry) => object(entry) && typeof entry.id === 'string') && new Set(value.map((entry) => entry.id)).size === value.length
+function stampStyle(value: unknown): value is Record<string, unknown> {
+  return object(value) && draftNumbers(value, ['size', 'margin']) && typeof value.color === 'string'
+    && ['sans', 'serif', 'mono'].includes(value.family as string) && STAMP_POSITIONS.some(([position]) => position === value.position)
+}
+function documentState(tool: unknown, state: Record<string, unknown>): boolean {
+  if (!pageNumber(state.page)) return false
+  switch (tool) {
+    case 'forms': return object(state.values) && !Array.isArray(state.values)
+      && Object.values(state.values).every((value) => typeof value === 'string' || typeof value === 'boolean') && typeof state.flatten === 'boolean'
+    case 'form-builder': return ['select', 'text', 'checkbox', 'choice', 'radio'].includes(state.tool as string)
+      && uniqueItems(state.items) && state.items.every((item) => item.kind === 'removed'
+        ? typeof item.fieldId === 'string' && typeof item.name === 'string'
+        : pageNumber(item.page) && ['text', 'checkbox', 'choice', 'radio'].includes(item.type as string)
+          && draftNumbers(item, ['x', 'y', 'width', 'height']) && ['name', 'label', 'option'].every((key) => typeof item[key] === 'string')
+          && ['required', 'multiline', 'editable'].every((key) => typeof item[key] === 'boolean') && strings(item.options)
+          && (item.maxLength === null || typeof item.maxLength === 'number'))
+    case 'redact': return [72, 150, 300].includes(state.dpi as number) && uniqueItems(state.areas)
+      && state.areas.every((area) => pageNumber(area.page) && draftNumbers(area, ['x', 'y', 'width', 'height']))
+    case 'bookmarks': return typeof state.original === 'boolean' && uniqueItems(state.entries)
+      && state.entries.every((entry) => typeof entry.title === 'string' && (entry.sourceId === null || typeof entry.sourceId === 'string')
+        && (entry.page === null || pageNumber(entry.page)) && Number.isInteger(entry.level) && (entry.level as number) >= 0 && (entry.level as number) <= 16)
+    case 'metadata': return typeof state.clearAll === 'boolean' && object(state.changes) && !Array.isArray(state.changes)
+      && Object.entries(state.changes).every(([key, value]) => ['title', 'author', 'subject', 'keywords'].includes(key) && (value === null || typeof value === 'string'))
+    case 'stamps': return typeof state.spec === 'string' && typeof state.numbersOn === 'boolean' && typeof state.watermarkOn === 'boolean'
+      && stampStyle(state.numbers) && typeof state.numbers.start === 'number' && ['document', 'selected'].includes(state.numbers.mode as string)
+      && NUMBER_FORMATS.some(([format]) => format === (state.numbers as Record<string, unknown>).format)
+      && stampStyle(state.watermark) && typeof state.watermark.text === 'string' && draftNumbers(state.watermark, ['opacity', 'rotation'])
+    default: return false
+  }
+}
 function style(value: unknown): boolean {
   return object(value) && numbers(value, ['size', 'strokeWidth']) && ['sans', 'serif', 'mono'].includes(value.family as string)
     && ['color', 'stroke', 'highlight'].every((key) => typeof value[key] === 'string')
@@ -133,7 +188,7 @@ export function validateProject(value: unknown): asserts value is ProjectContent
       || !['a4', 'letter', 'custom'].includes(settings.paper as string) || !['portrait', 'landscape'].includes(settings.orientation as string)
       || typeof settings.width !== 'number' || typeof settings.height !== 'number' || !object(settings.crop)
       || !['top', 'right', 'bottom', 'left'].every((key) => typeof (settings.crop as Record<string, unknown>)[key] === 'number')) throw new Error(FORMAT_ERROR)
-  } else throw new Error(FORMAT_ERROR)
+  } else if (!documentState(value.tool, state)) throw new Error(FORMAT_ERROR)
 }
 
 export function restoreProject(content: ProjectContent): { draft: ProjectDraft; dispose: () => void } {
@@ -166,14 +221,20 @@ export function restoreProject(content: ProjectContent): { draft: ProjectDraft; 
         el.type === 'image' ? image(el) : el.type === 'region' ? region(el) : el) } }, dispose }
       case 'signatures': return { draft: { tool: content.tool, file, state: { ...content.state, elements: content.state.elements.map(image) } }, dispose }
       case 'organize': return { draft: { tool: content.tool, file, state: content.state }, dispose }
+      case 'forms': return { draft: { tool: content.tool, file, state: content.state }, dispose }
+      case 'form-builder': return { draft: { tool: content.tool, file, state: content.state }, dispose }
+      case 'redact': return { draft: { tool: content.tool, file, state: content.state }, dispose }
+      case 'bookmarks': return { draft: { tool: content.tool, file, state: content.state }, dispose }
+      case 'metadata': return { draft: { tool: content.tool, file, state: content.state }, dispose }
+      case 'stamps': return { draft: { tool: content.tool, file, state: content.state }, dispose }
     }
   } catch (error) { dispose(); throw error }
 }
 
 /** Every page reference into the PDF itself; pages of other PDFs are checked with `checkSourcePages` once those are open. */
 export function checkProjectPages(state: ProjectStates[ProjectTool], total: number) {
-  const entries = 'items' in state ? state.items : state.elements
-  if (entries.some((entry) => entry.page > total || ('sourcePage' in entry && !('sourceFile' in entry && entry.sourceFile) && entry.sourcePage > total)) || ('page' in state && state.page > total)) throw new Error(FORMAT_ERROR)
+  const entries = 'items' in state ? state.items : 'elements' in state ? state.elements : 'areas' in state ? state.areas : 'entries' in state ? state.entries : []
+  if (entries.some((entry) => ('page' in entry && entry.page !== null && entry.page > total) || ('sourcePage' in entry && !('sourceFile' in entry && entry.sourceFile) && entry.sourcePage > total)) || ('page' in state && state.page > total)) throw new Error(FORMAT_ERROR)
 }
 
 export function checkSourcePages(elements: readonly Element[], file: File, total: number) {
