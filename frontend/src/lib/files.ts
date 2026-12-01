@@ -4,7 +4,7 @@ import { MAX_OFFICE_BYTES, OFFICE_FORMATS, type OfficeKind } from './office'
 import { MAX_CSV_BYTES, MAX_WORKBOOK_BYTES } from './spreadsheets'
 import { MAX_MARKDOWN_BYTES } from './markdown'
 
-export type FileKind = 'pdf' | 'image' | 'photo' | 'convertible-photo' | 'png' | 'jpg' | 'word' | 'excel' | 'powerpoint' | 'xlsx' | 'csv' | 'sheet' | 'markdown' | 'html' | 'compressible'
+export type FileKind = keyof typeof FILE_KINDS
 
 type KindSpec = {
   /** The `accept` attribute for a file input. */
@@ -58,7 +58,7 @@ function officeFormatHint(kind: OfficeKind) {
   return `${OFFICE_FORMATS[kind].extensions} · Up to ${MAX_OFFICE_BYTES / (1024 * 1024)} MB`
 }
 
-export const FILE_KINDS: Record<FileKind, KindSpec> = {
+export const FILE_KINDS = {
   html: {
     accept: '.htm,.html,text/html', formatHint: 'HTML documents (.html, .htm)', one: 'an HTML document', many: 'HTML documents',
     is: (f) => f.type.split(';')[0] === 'text/html' || /\.html?$/i.test(f.name),
@@ -118,7 +118,7 @@ export const FILE_KINDS: Record<FileKind, KindSpec> = {
     many: 'PDFs or images',
     is: (f) => PDF.is(f) || IMAGE.is(f) || f.type === 'image/webp' || f.name.toLowerCase().endsWith('.webp'),
   },
-}
+} satisfies Record<string, KindSpec>
 
 /** Keep the files of the wanted kind, in order; `skipped` counts the rest. */
 export function pickFiles(files: Iterable<File>, kind: FileKind): { wanted: File[]; skipped: number } {
