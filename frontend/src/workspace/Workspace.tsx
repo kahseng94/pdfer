@@ -194,6 +194,22 @@ async function clearSignatures() {
   })
   if (!r.ok) throw new Error('Could not clear saved signatures.')
 }
+async function programCaches() {
+  return 'caches' in window ? (await caches.keys()).filter((name) => name.startsWith('pdfer-static-')) : []
+}
+async function programSize() {
+  let bytes = 0
+  for (const name of await programCaches()) {
+    const cache = await caches.open(name)
+    for (const key of await cache.keys()) {
+      const response = await cache.match(key)
+      if (!response) continue
+      const size = response.headers.get('Content-Length')
+      bytes += size === null ? (await response.blob()).size : Number(size) || 0
+    }
+  }
+  return bytes
+}
 function Settings({ prefs, recents }: { prefs: Preferences; recents: RecentFile[] }) {
   const [opened, setOpened] = useState(false),
     [confirm, setConfirm] = useState(false),
@@ -203,28 +219,31 @@ function Settings({ prefs, recents }: { prefs: Preferences; recents: RecentFile[
   useEffect(() => {
     if (!opened) return
     let current = true
-    void Promise.allSettled([listProjects(), signatureUsage()]).then(([projects, signatures]) => {
-      if (!current) return
-      setRows([
-        ['Preferences, drafts and history', sizes(webStorage().reduce((a, r) => a + r.bytes, 0))],
-        [
-          'Recent files',
-          sizes(recents.reduce((a, r) => a + r.copyBytes + new Blob([JSON.stringify(r)]).size, 0)),
-        ],
-        [
-          'Saved projects',
-          projects.status === 'fulfilled'
-            ? sizes(projects.value.reduce((a, p) => a + p.size, 0))
-            : 'Unavailable',
-        ],
-        [
-          'Signature library',
-          signatures.status === 'fulfilled'
-            ? sizes(signatures.value.bytes) + ' · ' + signatures.value.count + ' saved'
-            : 'Unavailable',
-        ],
-      ])
-    })
+    void Promise.allSettled([listProjects(), signatureUsage(), programSize()]).then(
+      ([projects, signatures, program]) => {
+        if (!current) return
+        setRows([
+          ['Cached program files', program.status === 'fulfilled' ? sizes(program.value) : 'Unavailable'],
+          ['Preferences, drafts and history', sizes(webStorage().reduce((a, r) => a + r.bytes, 0))],
+          [
+            'Recent files',
+            sizes(recents.reduce((a, r) => a + r.copyBytes + new Blob([JSON.stringify(r)]).size, 0)),
+          ],
+          [
+            'Saved projects',
+            projects.status === 'fulfilled'
+              ? sizes(projects.value.reduce((a, p) => a + p.size, 0))
+              : 'Unavailable',
+          ],
+          [
+            'Signature library',
+            signatures.status === 'fulfilled'
+              ? sizes(signatures.value.bytes) + ' · ' + signatures.value.count + ' saved'
+              : 'Unavailable',
+          ],
+        ])
+      },
+    )
     return () => {
       current = false
     }
@@ -235,6 +254,7 @@ function Settings({ prefs, recents }: { prefs: Preferences; recents: RecentFile[
     try {
       const projects = await listProjects()
       await Promise.all([...projects.map((p) => deleteProject(p.id)), clearSignatures(), clearRecent()])
+      await Promise.all((await programCaches()).map((name) => caches.delete(name)))
       for (const item of webStorage()) item.storage.removeItem(item.key)
       window.location.reload()
     } catch (err) {
@@ -289,8 +309,8 @@ function Settings({ prefs, recents }: { prefs: Preferences; recents: RecentFile[
           {confirm ? (
             <div role="group" aria-label="Confirm clearing local data">
               <p>
-                Erase saved projects, signatures, retained files, drafts, preferences and tool history on this
-                device?
+                Erase saved projects, signatures, retained files, drafts, preferences, cached program files
+                and tool history on this device?
               </p>
               <button className="desk-button" disabled={busy} onClick={() => void erase()}>
                 {busy ? 'Clearing…' : 'Erase all local data'}
