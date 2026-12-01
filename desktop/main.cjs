@@ -130,6 +130,8 @@ async function launch(options = {}) {
     if (answer === 1) event.preventDefault() // Electron: prevent the prevention to allow closing.
     else installRequested = false
   })
+  const { registerDisplayPicker } = require('./display-picker.cjs')
+  registerDisplayPicker({ session: session.defaultSession, contents, captureAccess, capturer: require('electron').desktopCapturer, ipcMain })
   const trusted = (event) => event.sender === contents && event.senderFrame === contents.mainFrame && isAppURL(event.senderFrame.url)
   ipcMain.handle('capture:authorize', (event, kinds) => {
     if (!trusted(event)) throw new Error('Start capture in the main pdfer window.')

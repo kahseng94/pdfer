@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('pdferDesktop', {
     if (!navigator.userActivation.isActive) return Promise.reject(new Error('Start capture with the capture button.'))
     return ipcRenderer.invoke('capture:authorize', kinds)
   },
+  onDisplaySources: (callback) => subscribe('capture:display-options', callback),
+  cancelDisplaySelection: () => ipcRenderer.send('capture:cancel-display'),
+  selectDisplaySource: (id, source) => ipcRenderer.send('capture:select-display', id, source),
   releaseCapture: (id) => ipcRenderer.send('capture:release', id),
   developerRequest: (id, spec) => ipcRenderer.invoke('developer:http', id, spec),
   cancelDeveloperRequest: (id) => ipcRenderer.invoke('developer:cancel-http', id),
