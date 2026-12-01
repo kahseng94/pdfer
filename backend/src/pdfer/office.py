@@ -64,9 +64,10 @@ def status() -> dict:
     executable = _engine()
     if not executable:
         return {"available": False, "message": _INSTALL}
+    timeout = 180 if os.environ.get("PDFER_BROWSER_GUEST") == "1" else 10
     try:
         result = subprocess.run([executable, "--version"], stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, timeout=10, env=_environment())
+                                stderr=subprocess.DEVNULL, timeout=timeout, env=_environment())
     except (OSError, subprocess.TimeoutExpired):
         result = None
     available = result is not None and result.returncode == 0

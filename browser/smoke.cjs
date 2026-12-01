@@ -19,6 +19,15 @@ function fixture() {
   return pdf + 'xref\n0 5\n0000000000 65535 f \n' + offsets.slice(1).map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('') +
     'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + start + '\n%%EOF\n'
 }
+function wordDocument() {
+  const { createRequire } = require('node:module')
+  const { zipSync, strToU8 } = createRequire(path.join(__dirname, '../frontend/package.json'))('fflate')
+  return Buffer.from(zipSync({
+    '[Content_Types].xml': strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
+    '_rels/.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+    'word/document.xml': strToU8('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Browser release test</w:t></w:r></w:p><w:sectPr/></w:body></w:document>'),
+  })).toString('base64')
+}
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' }
 async function main() {
   const directory = path.resolve(process.argv[2] || path.join(__dirname, '../frontend/dist-browser'))
@@ -61,8 +70,6 @@ async function main() {
     }, fixture())
     assert.equal(result.marker, '%PDF-'); assert.match(result.download || '', /attachment/)
     console.log('PDF extraction', result, { coldSeconds: Math.round((performance.now() - start) / 1000), totalNetworkMiB: Math.round(bytes / 1048576), diskParts: diskParts.size })
-    const office = await page.evaluate(async () => (await fetch('/api/office/status')).json())
-    assert.equal(office.available, true)
     const image = await page.evaluate(async () => {
       const canvas = document.createElement('canvas'); canvas.width = 24; canvas.height = 12
       canvas.getContext('2d').fillRect(0, 0, 24, 12)
@@ -81,6 +88,19 @@ async function main() {
       return (await r.json()).rows
     })
     assert.deepEqual(matrix, [['#ff0000', '#7f7f7f'], ['#00ff00', '#dcdcdc']])
+    console.log('PNG conversion and NumPy color matrix verified.')
+    const office = await page.evaluate(async () => (await fetch('/api/office/status')).json())
+    assert.equal(office.available, true, office.message)
+    const officePdf = await page.evaluate(async raw => {
+      const data = new FormData()
+      data.set('kind', 'word')
+      data.set('file', new File([Uint8Array.from(atob(raw), c => c.charCodeAt(0))], 'sample.docx',
+        { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
+      const r = await fetch('/api/office', { method: 'POST', body: data })
+      if (!r.ok) throw new Error(await r.text())
+      return new TextDecoder().decode((await r.arrayBuffer()).slice(0, 5))
+    }, wordDocument())
+    assert.equal(officePdf, '%PDF-')
     assert.equal(networkApi, 0)
     console.log('Office, image conversion, NumPy color simulation and zero network API requests verified.')
   } finally { if (browser) await browser.close(); server.close() }

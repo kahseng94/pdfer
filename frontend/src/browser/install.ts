@@ -16,10 +16,21 @@ export async function installBrowserRuntime() {
     notice.textContent = stage + (bytes ? ' · ' + Math.round(bytes / 1048576) + ' MiB of system files read' : '…')
   })
   const catalogs: Record<string, string> = { '/api/catalog/tools': 'catalog.json', '/api/developer/tools': 'developer.json', '/api/fonts': 'fonts.json' }
+  let capabilities: Promise<Record<string, unknown>> | undefined
   async function local(req: Request) {
     const pathname = new URL(req.url).pathname
     try {
       if (req.method === 'GET' && Object.hasOwn(catalogs, pathname)) return await nativeFetch(new URL(catalogs[pathname], base), { signal: req.signal })
+      if (req.method === 'GET' && (pathname === '/api/office/status' || pathname === '/api/ocr/status')) {
+        const ocr = pathname === '/api/ocr/status'
+        const engineName = new URL(req.url).searchParams.get('engine')
+        if (!ocr || !engineName || engineName === 'tesseract') {
+          capabilities ??= nativeFetch(new URL('capabilities.json', base)).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+          const status = (await capabilities)[ocr ? 'ocr' : 'office']
+          req.signal.throwIfAborted()
+          if (status) return Response.json(status)
+        }
+      }
       const font = /^\/api\/fonts\/([^/]+\.ttf)$/i.exec(pathname)
       if (font && req.method === 'GET') return nativeFetch(new URL('fonts/' + font[1], base), { signal: req.signal })
       if (pathname.startsWith('/api/signatures') || pathname.startsWith('/api/workspace/signatures')) {

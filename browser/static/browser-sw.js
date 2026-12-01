@@ -45,6 +45,6 @@ self.addEventListener('fetch', e => {
   }
   if (!url.href.startsWith(self.registration.scope)) return
   const path = url.href.slice(self.registration.scope.length).split(/[?#]/)[0]
-  if (!/^(?:$|(?:index\.html|favicon\.svg|catalog\.json|developer\.json|fonts\.json)$|(?:assets|fonts|engine)\/)/.test(path)) return
+  if (!/^(?:$|(?:index\.html|favicon\.svg|catalog\.json|developer\.json|fonts\.json|capabilities\.json)$|(?:assets|fonts|engine)\/)/.test(path)) return
   e.respondWith(programAsset(request))
 })

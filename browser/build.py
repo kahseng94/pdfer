@@ -72,6 +72,14 @@ def guest_disk(work):
     return work / "pdfer.qcow2"
 
 
+def verify_capabilities(image):
+    with (HERE / "capabilities.py").open("rb") as script:
+        result = subprocess.run(["docker", "run", "--rm", "--platform", "linux/amd64", "-i",
+                                 "--entrypoint", "/app/.venv/bin/python", image, "-"],
+                                stdin=script, stdout=subprocess.PIPE, check=True)
+    return json.loads(result.stdout)
+
+
 def page_disk(file, engine):
     folder = engine / "disk"
     folder.mkdir()
@@ -99,6 +107,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--asset-cache", type=Path, default=HERE / ".cache")
     parser.add_argument("--disk", type=Path, help="Reuse a previously built guest disk with matching application code.")
+    parser.add_argument("--verify-guest-image", help="Verify Office and OCR in the matching Docker image when reusing a guest disk.")
     parser.add_argument("--python", help="Python environment with this checkout's locked backend dependencies.")
     args = parser.parse_args()
     out = ROOT / "frontend/dist-browser"
@@ -112,6 +121,9 @@ def main():
         disk = args.disk.resolve() if args.disk else guest_disk(Path(temp))
         disk_hash = page_disk(disk, engine)
     shutil.copyfile(HERE / "static/engine-worker.js", engine / "engine-worker.js")
+    image = args.verify_guest_image if args.disk else "pdfer-browser-guest:local"
+    capabilities = verify_capabilities(image) if image else {}
+    (out / "capabilities.json").write_text(json.dumps(capabilities) + "\n")
     catalogs(out, args.python)
     version = hashlib.sha256(disk_hash.encode())
     for f in sorted(out.rglob("*")):
