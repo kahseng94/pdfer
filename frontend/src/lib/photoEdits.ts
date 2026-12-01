@@ -8,7 +8,7 @@ import type { Crop, Size } from './photo'
 export type Fit = 'contain' | 'cover' | 'stretch'
 export type Flip = 'none' | 'horizontal' | 'vertical'
 export type PhotoMetadata = 'keep' | 'no-location' | 'none'
-export type PhotoFormat = 'keep' | 'jpeg' | 'png' | 'webp'
+export type PhotoFormat = 'keep' | 'jpeg' | 'png' | 'webp' | 'avif'
 export type Turn = 0 | 90 | 180 | 270
 
 export type Resize = {
@@ -35,6 +35,7 @@ export type Adjust = {
 export type PhotoEdit = {
   /** Clockwise. */
   rotate?: Turn
+  straighten?: number
   flip?: Flip
   /** In pixels of the photo after it has been turned and flipped. */
   crop?: Crop
@@ -99,6 +100,7 @@ export const PHOTO_FORMATS: readonly { value: Exclude<PhotoFormat, 'keep'>; labe
   { value: 'jpeg', label: 'JPEG', hint: 'Smallest for photos; no transparency' },
   { value: 'png', label: 'PNG', hint: 'Lossless, keeps transparency; large for photos' },
   { value: 'webp', label: 'WebP', hint: 'Small, keeps transparency; not every app opens it' },
+  { value: 'avif', label: 'AVIF', hint: 'High compression with transparency' },
 ]
 
 /** The sizes a photo goes through: `scaled` is what it is resampled to, `final` what is cut from its middle. Mirrors photos.resize_plan. */
@@ -159,7 +161,7 @@ export type OutputFormat = Exclude<PhotoFormat, 'keep'> | 'auto'
 
 /**
  * What the backend will save `file` as. 'auto' is a picture that isn't a
- * JPEG, PNG or WebP (a GIF, BMP, TIFF, AVIF or HEIC): it becomes a PNG when
+ * JPEG, PNG, WebP or AVIF (a GIF, BMP, TIFF or HEIC): it becomes a PNG when
  * it has transparency, else a JPEG.
  */
 export function outputFormat(file: { name: string; type: string }, format: PhotoFormat): OutputFormat {
@@ -167,10 +169,11 @@ export function outputFormat(file: { name: string; type: string }, format: Photo
   if (file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name)) return 'jpeg'
   if (file.type === 'image/png' || /\.png$/i.test(file.name)) return 'png'
   if (file.type === 'image/webp' || /\.webp$/i.test(file.name)) return 'webp'
+  if (file.type === 'image/avif' || /\.avif$/i.test(file.name)) return 'avif'
   return 'auto'
 }
 
-const EXTENSIONS: Record<OutputFormat, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', auto: 'jpg or png' }
+const EXTENSIONS: Record<OutputFormat, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', auto: 'jpg or png' }
 
 /** The name the backend gives the result: the file's stem, the suffix, and the new extension. */
 export function outputName(name: string, format: OutputFormat, suffix: string): string {

@@ -177,6 +177,15 @@ class TestEditPhoto:
         assert photos.edit_photo("holiday", quadrants(), edit(format="webp", suffix="")).name == "holiday.webp"
         assert photos.edit_photo("", quadrants(), edit(format="jpeg", suffix="")).name == "photo.jpg"
 
+    def test_native_avif_output_and_fractional_straightening(self):
+        src = quadrants()
+        output = photos.edit_photo("photo.png", src, edit(format="avif", straighten=4.5))
+        assert output.media_type == "image/avif" and output.name.endswith(".avif")
+        with Image.open(BytesIO(output.data)) as im:
+            assert im.format == "AVIF" and im.size == (400, 300)
+            # Fine rotation exposes canvas at the corner while preserving its dimensions.
+            assert min(im.convert("RGB").getpixel((0, 0))) > 245
+
     def test_rotate_clockwise(self):
         out = photos.edit_photo("q.png", quadrants(), edit(rotate=90))
         assert (out.width, out.height) == (300, 400)

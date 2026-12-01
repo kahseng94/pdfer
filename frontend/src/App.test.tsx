@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { TOOLS } from './lib/tools'
 
 // Exercise app navigation without starting the individual tools' I/O.
@@ -15,6 +15,7 @@ vi.mock('./lib/useProject', async () => {
   return { ProjectContext: createContext(null), useProjectManager: () => null }
 })
 vi.mock('./components/DeveloperTool', () => ({ DeveloperTool: ({ active }: { active: boolean }) => <span data-active={active}>Developer tools</span> }))
+beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { headers: { 'Content-Type': 'application/json' } }))) })
 afterEach(() => { localStorage.clear(); vi.unstubAllGlobals() })
 
 it('mounts every registered tool and remembers Metadata across navigation', async () => {
@@ -65,14 +66,14 @@ it('supports keyboard tabs and the compact picker without losing the selected to
     await press('End')
     expect(document.activeElement).toBe(tab('workflows'))
     await press('ArrowDown')
-    expect(document.activeElement).toBe(tab('merge'))
+    expect(document.activeElement).toBe(tab('home'))
     await press('ArrowUp')
     expect(document.activeElement).toBe(tab('workflows'))
     await press('Home')
-    expect(document.activeElement).toBe(tab('merge'))
+    expect(document.activeElement).toBe(tab('home'))
 
     const picker = container.querySelector<HTMLSelectElement>('#tool-picker')!
-    expect(picker.value).toBe('merge')
+    expect(picker.value).toBe('home')
     const converters = picker.querySelector('optgroup[label="Convert to PDF"]')!
     expect([...converters.querySelectorAll('option')].map((option) => option.value)).toEqual(['word', 'excel', 'powerpoint', 'html-pdf', 'png', 'jpg', 'images'])
     const photos = picker.querySelector('optgroup[label="Photos"]')!

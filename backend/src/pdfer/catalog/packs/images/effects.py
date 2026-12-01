@@ -158,7 +158,12 @@ def chroma(v):
     return result(v, output, "keyed")
 
 
+OPERATIONS = {}
+
+
 def effect(slug, name, apply, fields=()):
+    OPERATIONS[slug] = apply
+
     def run(v):
         original = image(v.file())
         return result(v, rgb_result(original, apply(v, original)), slug)

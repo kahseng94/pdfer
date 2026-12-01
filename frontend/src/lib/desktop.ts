@@ -11,6 +11,8 @@ export type DisplaySources = { id: string; sources: { id: string; name: string; 
 export type CaptureKind = 'camera' | 'microphone' | 'display'
 
 export interface DesktopApi {
+  markdownPicture?(id: string, url: string): Promise<string>
+  cancelMarkdownPicture?(id: string): void
   authorizeCapture?(kinds: CaptureKind[]): Promise<string>
   releaseCapture?(id: string): void
   onDisplaySources?(listener: (request: DisplaySources) => void): () => void

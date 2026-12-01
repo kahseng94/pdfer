@@ -16,7 +16,7 @@ export function redactionProblem(areas: readonly Redaction[], sizes: readonly Pd
 }
 
 /** Rendering all pages and rebuilding from pixels removes all original PDF object data. */
-export async function renderRedactedPdf(doc: PDFDocumentProxy, source: File, areas: readonly Redaction[], sizes: readonly PdfSize[], dpi: number, signal: AbortSignal, onProgress?: (progress: RedactionProgress) => void): Promise<File> {
+export async function renderRedactedPdf(doc: PDFDocumentProxy, source: File, areas: readonly Redaction[], sizes: readonly PdfSize[], dpi: number, signal: AbortSignal, onProgress?: (progress: RedactionProgress) => void, flattenAll = true): Promise<File> {
   const problem = redactionProblem(areas, sizes)
   if (problem) throw new Error(problem)
   if (!(REDACTION_DPI as readonly number[]).includes(dpi)) throw new Error('Choose 72, 150 or 300 DPI.')
@@ -24,9 +24,11 @@ export async function renderRedactedPdf(doc: PDFDocumentProxy, source: File, are
   signal.throwIfAborted()
   const images: File[] = []
   let bytes = 0, totalPixels = 0
-  for (let number = 1; number <= doc.numPages; number++) {
+  const selected = new Set(areas.map((area) => area.page))
+  const numbers = Array.from({ length: doc.numPages }, (_, i) => i + 1).filter((n) => flattenAll || selected.has(n))
+  for (const [index, number] of numbers.entries()) {
     signal.throwIfAborted()
-    onProgress?.({ completed: number - 1, total: doc.numPages, phase: 'render' })
+    onProgress?.({ completed: index, total: numbers.length, phase: 'render' })
     signal.throwIfAborted()
     const page = await doc.getPage(number)
     signal.throwIfAborted()
@@ -64,7 +66,8 @@ export async function renderRedactedPdf(doc: PDFDocumentProxy, source: File, are
     }
   }
   signal.throwIfAborted()
-  onProgress?.({ completed: doc.numPages, total: doc.numPages, phase: 'build' })
+  onProgress?.({ completed: numbers.length, total: numbers.length, phase: 'build' })
   signal.throwIfAborted()
-  return rebuildRedactedPdf(source, images, [...sizes], signal)
+  if (flattenAll) return rebuildRedactedPdf(source, images, [...sizes], signal)
+  return rebuildRedactedPdf(source, images, numbers.map((n) => sizes[n - 1]), signal, numbers)
 }

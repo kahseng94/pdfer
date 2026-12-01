@@ -13,6 +13,39 @@ MAX_IMAGE_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_BYTES = 256 * 1024 * 1024
 
 
+def rebuild_selected(data: bytes, images: list[bytes], sizes: str, marked: str, password: str) -> bytes:
+    """Copy only visible page content on unmarked sheets, using fresh image pages for all marks."""
+    try:
+        numbers = json.loads(marked)
+    except ValueError:
+        raise core.PdfToolError("Invalid marked page numbers.") from None
+    with core._open(data, "document.pdf", password) as source:
+        total = len(source.pages)
+        if not isinstance(numbers, list) or len(numbers) != len(images) or total > 1000 or any(type(n) is not int or not 1 <= n <= total for n in numbers) or len(set(numbers)) != len(numbers):
+            raise core.PdfToolError("Provide one distinct source page number for each masked image.")
+        replacements = {number: index for index, number in enumerate(numbers)}
+        masked = rebuild(images, sizes)
+        # Flatten visible annotations before copying. Page dictionaries, destinations,
+        # AcroForm trees, embedded files and document metadata are never imported.
+        source.flatten_annotations()
+        source.remove_unreferenced_resources()
+        with pikepdf.open(BytesIO(masked)) as rasters, pikepdf.new() as output:
+            for number, original in enumerate(source.pages, 1):
+                if number in replacements:
+                    output.pages.append(rasters.pages[replacements[number]])
+                    continue
+                page = output.add_blank_page()
+                page.MediaBox = [float(n) for n in original.mediabox]
+                page.CropBox = [float(n) for n in original.cropbox]
+                page.Rotate = original.rotation
+                page.UserUnit = core._region_unit(original)
+                content = output.copy_foreign(original.as_form_xobject(handle_transformations=False))
+                page.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Content=content))
+                page.Contents = output.make_stream(b"q /Content Do Q")
+            output.remove_unreferenced_resources()
+            return core._save(output, password, min_version="1.6")
+
+
 def rebuild(images: list[bytes], spec: str, password="") -> bytes:
     try: sizes = json.loads(spec)
     except ValueError: raise core.PdfToolError("Page sizes must be valid JSON.") from None

@@ -1,4 +1,10 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useWorkspace } from './workspace/useWorkspace'
+import { Home, SearchDialog, Star } from './workspace/Workspace'
+import { accepts, preferences, record, type Entry, type Library } from './workspace/discovery'
+import type { ToolRequest } from './workspace/delivery'
+import { remember } from './workspace/recentFiles'
+import './workspace/workspace.css'
 import { HandoffContext, type Delivery } from './lib/handoff'
 import { loadTool, saveTool } from './lib/lastTool'
 import { TOOL_IDS, type ToolId } from './lib/tools'
@@ -53,10 +59,56 @@ import { useDesktopUpdates } from './lib/useDesktopUpdates'
 const CompareTool = lazy(() => import('./components/CompareTool').then((module) => ({ default: module.CompareTool })))
 
 export default function App() {
-  const [tool, setTool] = useState<ToolId>(() => loadTool(TOOL_IDS, 'merge'))
+  const [tool, setTool] = useState<ToolId>(() => loadTool(TOOL_IDS, 'home'))
   const [delivery, setDelivery] = useState<Delivery | null>(null)
   const [sidebarHidden, setSidebarHidden] = useState(loadSidebarHidden)
 
+  const model = useWorkspace()
+  const [search, setSearch] = useState(false)
+  const [requested, setRequested] = useState<Partial<Record<Library, ToolRequest>>>(() => {
+    const history = preferences().history
+    const saved: Partial<Record<Library, ToolRequest>> = {}
+    for (const library of ['catalog', 'developer'] as const) {
+      const key = history.find(item => item.key.startsWith(library + ':'))?.key
+      if (key) saved[library] = {slug: key.slice(library.length + 1), sequence: 0}
+    }
+    return saved
+  })
+  const [child, setChild] = useState<Partial<Record<Library, string>>>({})
+  const seq = useRef(0)
+  const currentKey =
+    tool === 'catalog' || tool === 'developer'
+      ? child[tool]
+        ? tool + ':' + child[tool]
+        : ''
+      : 'native:' + tool
+  const activeEntry = model.entries.find((e) => e.key === currentKey)
+  const lastRecorded = useRef('')
+  useEffect(() => {
+    if (!currentKey) {
+      lastRecorded.current = ''
+      return
+    }
+    if (currentKey !== lastRecorded.current) {
+      lastRecorded.current = currentKey
+      record(currentKey)
+    }
+  }, [currentKey])
+  const onTool = useCallback(
+    (library: Library, slug: string) =>
+      setChild((c) => (c[library] === slug ? c : { ...c, [library]: slug })),
+    [],
+  )
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearch((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
   function select(id: ToolId) {
     setTool(id)
     saveTool(id)
@@ -73,11 +125,45 @@ export default function App() {
   function send(to: ToolId, file: File) {
     setDelivery((prev) => ({ to, file, id: (prev?.id ?? 0) + 1 }))
     select(to)
+    if (to!=='catalog' && to!=='developer') void remember(file,'native:'+to,model.prefs.retain).catch(()=>{})
     window.scrollTo({ top: 0 })
     // The button pressed is in the tab being hidden, so keyboard focus moves to the new tab.
     focusToolNavigation(to)
   }
 
+  function openEntry(entry: Entry, file?: File) {
+    if (entry.slug && (entry.screen === 'catalog' || entry.screen === 'developer')) {
+      const next = { slug: entry.slug, sequence: ++seq.current, file }
+      setChild((c) => ({ ...c, [entry.screen]: entry.slug }))
+      setRequested((c) => ({ ...c, [entry.screen]: next }))
+      select(entry.screen)
+    } else if (file) send(entry.screen, file)
+    else select(entry.screen)
+    if (file && entry.slug)
+      void remember(file, entry.key, model.prefs.retain).catch(() => {})
+    window.scrollTo({ top: 0 })
+  }
+
+  useEffect(() => {
+    if (tool === 'home' || !currentKey || !activeEntry) return
+    const entry = activeEntry
+    function opened(e: Event) {
+      if (e.type === 'change' && !e.isTrusted) return
+      const files =
+        e.type === 'change'
+          ? (e.target as HTMLInputElement)?.files
+          : e.type === 'drop'
+            ? (e as DragEvent).dataTransfer?.files
+            : (e as ClipboardEvent).clipboardData?.files
+      if (!files?.length) return
+      for (const file of Array.from(files).filter(file=>accepts(file,entry)))
+        void remember(file, currentKey, model.prefs.retain).catch(() => {})
+    }
+    for (const type of ['change', 'drop', 'paste']) window.addEventListener(type, opened, true)
+    return () => {
+      for (const type of ['change', 'drop', 'paste']) window.removeEventListener(type, opened, true)
+    }
+  }, [tool, currentKey, model.prefs.retain, activeEntry])
   return (
     <HandoffContext value={{ delivery, send }}>
       <ProjectContext value={projects}>
@@ -88,12 +174,18 @@ export default function App() {
           <ToolNavigation selected={tool} onSelect={select} footer={checkForUpdates} />
           <main id="workspace" tabIndex={-1} className={`workspace ${tool === 'compare' || tool === 'copy-pdf' ? 'workspace-wide' : ''}`}>
             <DesktopUpdates updates={updates} />
+            <div className="workspace-actions"><button className="desk-button" onClick={()=>setSearch(true)}>Find a tool <kbd>⌘ / Ctrl K</kbd></button>
+              {activeEntry && <Star entry={activeEntry} prefs={model.prefs}/>}</div>
+            {search && <SearchDialog model={model} close={()=>setSearch(false)} open={openEntry}/>}
             <ProjectsPanel />
             <header className="workspace-heading">
               <h1>{TOOL_DETAILS[tool].title}</h1>
               <p>{TOOL_DETAILS[tool].description}</p>
             </header>
 
+            <section id="panel-home" role="tabpanel" aria-labelledby="tab-home" hidden={tool!=='home'}>
+              <Home active={tool==='home'} model={model} open={openEntry} search={()=>setSearch(true)}/>
+            </section>
             {/* All tools stay mounted so switching tabs keeps your files. */}
             {(['inspect', 'embedded-images'] as const).map((id) => <section key={id} id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={tool !== id}>
               <InspectionTool tool={id} active={tool === id} />
@@ -196,10 +288,10 @@ export default function App() {
               <CsvExcelTool active={tool === 'csv-excel'} />
             </section>
             <section id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden={tool !== 'catalog'}>
-              <DeveloperTool active={tool === 'catalog'} library="catalog" />
+              <DeveloperTool key={requested.catalog?.sequence ?? 0} active={tool === 'catalog'} library="catalog" requested={requested.catalog} onTool={onTool} />
             </section>
             <section id="panel-developer" role="tabpanel" aria-labelledby="tab-developer" hidden={tool !== 'developer'}>
-              <DeveloperTool active={tool === 'developer'} />
+              <DeveloperTool key={requested.developer?.sequence ?? 0} active={tool === 'developer'} requested={requested.developer} onTool={onTool} />
             </section>
             <section id="panel-markdown" role="tabpanel" aria-labelledby="tab-markdown" hidden={tool !== 'markdown'}>
               <MarkdownTool active={tool === 'markdown'} />

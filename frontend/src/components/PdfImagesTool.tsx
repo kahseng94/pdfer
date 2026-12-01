@@ -16,15 +16,16 @@ import { Button, DropOverlay, ErrorMessage, FIELD } from './ui'
 
 const FORMATS: { value: PdfImageFormat; label: string; hint: string }[] = [
   { value: 'png', label: 'PNG', hint: 'Lossless, crisp text' },
+  { value: 'webp', label: 'WebP', hint: 'Compact web images' },
   { value: 'jpeg', label: 'JPEG', hint: 'Smaller files, good for photos' },
 ]
 const RESOLUTION_HINTS = { 72: 'Screen', 150: 'Balanced', 300: 'Print' }
 
-export function PdfImagesTool({ active = true }: { active?: boolean }) {
+export function PdfImagesTool({ active = true, initialFormat = 'png' }: { active?: boolean; initialFormat?: PdfImageFormat }) {
   const [file, setFile] = useState<File | null>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [spec, setSpec] = useState('')
-  const [format, setFormat] = useState<PdfImageFormat>('png')
+  const [format, setFormat] = useState<PdfImageFormat>(initialFormat)
   const [dpi, setDpi] = useState<ImageResolution>(150)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<ExportProgress | null>(null)
@@ -94,13 +95,13 @@ export function PdfImagesTool({ active = true }: { active?: boolean }) {
     setError(null)
     const finish = result.begin()
     try {
-      const zip = await pdfToImages(doc, {
+      const output = await pdfToImages(doc, {
         name: file.name, spec, format, dpi, signal: controller.signal,
         onProgress: (next) => {
           if (exporting.current === controller) setProgress(next)
         },
       })
-      if (exporting.current === controller && !controller.signal.aborted) finish(zip)
+      if (exporting.current === controller && !controller.signal.aborted) finish(output)
     } catch (err) {
       if (exporting.current === controller && !controller.signal.aborted) setError((err as Error).message)
     } finally {
@@ -163,9 +164,10 @@ export function PdfImagesTool({ active = true }: { active?: boolean }) {
 
             <div>
               <label htmlFor="pdf-images-dpi" className="mb-1 block text-sm font-medium">Resolution</label>
-              <select id="pdf-images-dpi" value={dpi} onChange={(e) => setDpi(Number(e.target.value) as ImageResolution)} className={`${FIELD} w-full px-3 py-2`} aria-describedby="pdf-images-dpi-hint">
+              <input type="number" min={1} max={65535} step={1} list="pdf-images-presets" id="pdf-images-dpi" value={Number.isFinite(dpi) ? dpi : ''} onChange={(e) => setDpi(e.target.valueAsNumber)} className={`${FIELD} w-full px-3 py-2`} aria-describedby="pdf-images-dpi-hint" />
+              <datalist id="pdf-images-presets">
                 {IMAGE_RESOLUTIONS.map((value) => <option key={value} value={value}>{value} DPI · {RESOLUTION_HINTS[value]}</option>)}
-              </select>
+              </datalist>
               <p id="pdf-images-dpi-hint" className="mt-1 text-sm text-zinc-500">Higher resolution gives larger, sharper images and larger files.</p>
             </div>
 
@@ -204,7 +206,7 @@ export function PdfImagesTool({ active = true }: { active?: boolean }) {
             </ol>
           </fieldset>
 
-          <p className="text-sm text-zinc-500">One {format.toUpperCase()} image per page, bundled into a ZIP. Page sizes and rotation are preserved.</p>
+          <p className="text-sm text-zinc-500">{format === 'webp' && selected.size === 1 ? 'Save this page as a WebP image.' : `Save one ${format.toUpperCase()} image per page in a ZIP.`} Page sizes and rotation are preserved.</p>
           {pdfPassword(file) && <p className="text-sm text-zinc-500">The exported images and ZIP will open without a password.</p>}
         </>
       )}
@@ -213,7 +215,7 @@ export function PdfImagesTool({ active = true }: { active?: boolean }) {
 
       {doc && (
         <div className="tool-actions space-y-2">
-          {result.value && <ResultCard file={result.value} from="pdf-images" onDismiss={result.clear} downloadLabel="Download ZIP">
+          {result.value && <ResultCard file={result.value} from="pdf-images" onDismiss={result.clear} downloadLabel={result.value.type === 'image/webp' ? 'Download WebP' : 'Download ZIP'}>
             {selected.size} {format.toUpperCase()} {selected.size === 1 ? 'image' : 'images'} · {dpi} DPI
           </ResultCard>}
           {busy && progress && <div className="rounded-lg border border-zinc-200 bg-white p-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">

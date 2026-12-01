@@ -8,6 +8,11 @@ import { PhotoEmpty, PhotoHeader } from './PhotoItems'
 import { ResultCard } from './ResultCard'
 import { Button, DropOverlay, ErrorMessage } from './ui'
 
+function aspectRatio(width: number, height: number) {
+  let a = width, b = height
+  while (b) [a, b] = [b, a % b]
+  return a ? String(width / a) + ':' + String(height / a) : ''
+}
 type Removal = Exclude<PhotoMetadata, 'keep'>
 
 /** What a photo records, and copies of it without the location or without any of it. */
@@ -74,6 +79,8 @@ export function PhotoInfoTool({ active = true }: { active?: boolean }) {
             <Section title="Picture">
               <Row label="Format" value={info.format} />
               <Row label="Size" value={`${info.width} × ${info.height} px`} />
+              <Row label="Aspect ratio" value={aspectRatio(info.width, info.height)} />
+              <Row label="Megapixels" value={String(Number((info.width * info.height / 1_000_000).toFixed(6))) + ' MP'} />
               <Row label="Resolution" value={info.dpi ? (info.dpi[0] === info.dpi[1] ? `${info.dpi[0]} dpi` : `${info.dpi[0]} × ${info.dpi[1]} dpi`) : null} />
               <Row label="Colour" value={info.mode} />
               <Row label="Frames" value={info.frames > 1 ? `${info.frames} (animated; tools keep the first)` : null} />

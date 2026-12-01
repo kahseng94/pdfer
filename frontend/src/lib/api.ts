@@ -12,6 +12,7 @@ import { validatePdfTarget } from './pdfTarget'
 import type { OfficeKind, OfficeStatus } from './office'
 import type { SheetView } from './sheetView'
 import { parseSummary, type CsvDelimiter, type CsvSummary, type WorkbookSheets, type WorkbookSummary, type CsvColumnTypes, type CsvConversionPreview } from './spreadsheets'
+import { rasterSvg } from './rasterSvg'
 import { parsePhotoResults, type PhotoEdit, type PhotoInfo, type PhotoResult } from './photoEdits'
 import type { TableMode, TableScan } from './pdfTables'
 import type { ImposeSettings } from './imposition'
@@ -91,10 +92,17 @@ export function writeBookmarks(file: File, entries: readonly BookmarkEntry[], si
   const body = pdfBody(file); body.append('entries', JSON.stringify(entries))
   return post('/api/bookmarks', body, 'bookmarks.pdf', pdfPassword(file), signal)
 }
-export async function rebuildRedactedPdf(source: File, pages: File[], sizes: PdfSize[], signal?: AbortSignal): Promise<File> {
+export function addPdfMarkup(file: File, marks: readonly import('./pdfRegions').PdfMark[], signal: AbortSignal) {
+  const body = pdfBody(file)
+  body.set('marks', JSON.stringify(marks))
+  return post('/api/pdf/markup', body, 'annotated.pdf', pdfPassword(file), signal)
+}
+
+export async function rebuildRedactedPdf(source: File, pages: File[], sizes: PdfSize[], signal?: AbortSignal, marked?: number[]): Promise<File> {
   const body = new FormData()
   for (const page of pages) body.append('pages', page)
   body.append('sizes', JSON.stringify(sizes))
+  if (marked) { body.append('source', source); body.append('marked', JSON.stringify(marked)) }
   const password = pdfPassword(source)
   if (password) body.append('password', password)
   const output = await post('/api/redact', body, 'redacted.pdf', password, signal)
@@ -166,11 +174,12 @@ export function unlockPdf(file: File): Promise<File> {
   return post('/api/unlock', pdfBody(file), 'unlocked.pdf')
 }
 
-export function setPdfPermissions(file: File, ownerPassword: string, permissions: PdfPermissions): Promise<File> {
+export function setPdfPermissions(file: File, ownerPassword: string, permissions: PdfPermissions, openingPassword = ''): Promise<File> {
   const body = pdfBody(file)
   body.append('owner_password', ownerPassword)
+  if (openingPassword) body.append('opening_password', openingPassword)
   for (const [key, allowed] of Object.entries(permissions)) body.append(key, String(allowed))
-  return post('/api/permissions', body, 'restricted.pdf')
+  return post('/api/permissions', body, 'restricted.pdf', openingPassword)
 }
 
 export const inspectDocument = (file: File, signal?: AbortSignal) => inspectPdf<PdfInspection>('/api/inspect', file, signal)
@@ -453,7 +462,7 @@ export async function photoSheet(file: File, crop: Crop, photoMm: Size, paper: P
  */
 export async function editPhotos(files: File[], edit: PhotoEdit, signal?: AbortSignal): Promise<{ file: File; results: PhotoResult[] }> {
   const body = new FormData()
-  for (const f of files) body.append('files', f)
+  for (const file of files) body.append('files', await rasterSvg(file, signal))
   body.append('edit', JSON.stringify(edit))
   const { file, headers } = await upload('/api/photos/edit', body, files.length === 1 ? 'photo.jpg' : 'photos.zip', signal)
   return { file, results: parsePhotoResults(headers.get('x-results'), files) }
@@ -481,13 +490,14 @@ export async function compressImages(
   level: CompressLevel,
   format: ImageFormat,
   maxKb?: number,
+  signal?: AbortSignal,
 ): Promise<{ file: File; results: ImageResult[] }> {
   const body = new FormData()
   for (const f of files) body.append('files', f)
   body.append('level', level)
   body.append('format', format)
   if (maxKb) body.append('max_kb', String(maxKb))
-  const { file, headers } = await upload('/api/compress-images', body, files.length === 1 ? 'compressed.jpg' : 'images_compressed.zip')
+  const { file, headers } = await upload('/api/compress-images', body, files.length === 1 ? 'compressed.jpg' : 'images_compressed.zip', signal)
   return { file, results: parseImageResults(headers.get('x-results'), files) }
 }
 

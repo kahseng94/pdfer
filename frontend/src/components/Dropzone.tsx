@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type DragEvent } from 'react'
+import { PdfWorkspaceContext } from '../lib/pdfWorkspace'
+import { useContext, useId, useRef, useState, type DragEvent } from 'react'
 import { FILE_KINDS, pickFiles, type FileKind } from '../lib/files'
 import { FileUploadIcon, UploadIcon } from './icons'
 
@@ -16,6 +17,7 @@ export function Dropzone({ kind = 'pdf', multiple = false, compact = false, titl
   const { accept: acceptTypes, one, many, formatHint } = FILE_KINDS[kind]
   const input = useRef<HTMLInputElement>(null)
   const hintId = useId()
+  const workspace = useContext(PdfWorkspaceContext)
   const [dragging, setDragging] = useState(false)
   const [skipped, setSkipped] = useState(0)
 
@@ -23,7 +25,10 @@ export function Dropzone({ kind = 'pdf', multiple = false, compact = false, titl
     const all = [...(list ?? [])]
     const { wanted, skipped } = pickFiles(all, kind)
     setSkipped(onSkipped ? 0 : skipped)
-    if (wanted.length) onFiles(multiple ? wanted : wanted.slice(0, 1))
+    if (wanted.length) {
+      if (workspace && kind === 'pdf' && !multiple && !compact) workspace.replace(wanted[0])
+      else onFiles(multiple ? wanted : wanted.slice(0, 1))
+    }
     if (onSkipped && skipped) onSkipped(all.filter((f) => !FILE_KINDS[kind].is(f)))
   }
 

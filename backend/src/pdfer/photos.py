@@ -44,12 +44,12 @@ MAX_PERCENT = 400
 Fit = Literal["contain", "cover", "stretch"]
 Flip = Literal["none", "horizontal", "vertical"]
 Metadata = Literal["keep", "no-location", "none"]
-OutputFormat = Literal["keep", "jpeg", "png", "webp"]
+OutputFormat = Literal["keep", "jpeg", "png", "webp", "avif"]
 
 _FITS = ("contain", "cover", "stretch")
 _FLIPS = ("none", "horizontal", "vertical")
 _METADATA = ("keep", "no-location", "none")
-_FORMATS = ("keep", "jpeg", "png", "webp")
+_FORMATS = ("keep", "jpeg", "png", "webp", "avif")
 _COLOUR = re.compile(r"^#([0-9a-fA-F]{6})$")
 _SUFFIX = re.compile(r"^[a-z0-9-]{0,24}$")
 
@@ -58,6 +58,7 @@ _MEDIA: dict[str, tuple[str, str]] = {
     "jpeg": ("jpg", "image/jpeg"),
     "png": ("png", "image/png"),
     "webp": ("webp", "image/webp"),
+    "avif": ("avif", "image/avif"),
 }
 
 _ORIENTATION = 0x0112
@@ -120,10 +121,11 @@ class PhotoEdit:
     background: tuple[int, int, int] = (255, 255, 255)
     metadata: Metadata = "keep"
     suffix: str = "edited"
+    straighten: float = 0
 
     def changes_pixels(self) -> bool:
         return bool(
-            self.rotate or self.flip != "none" or self.crop or self.resize or (self.adjust and not self.adjust.is_identity())
+            self.rotate or self.straighten or self.flip != "none" or self.crop or self.resize or (self.adjust and not self.adjust.is_identity())
         )
 
 
@@ -232,6 +234,7 @@ def parse_photo_edit(spec: str) -> PhotoEdit:
         raise PdfToolError("suffix may only have up to 24 lowercase letters, digits and hyphens.")
     return PhotoEdit(
         rotate=rotate,
+        straighten=float(_number(raw, "straighten", low=-45, high=45, default=0) or 0),
         flip=_choice(raw, "flip", _FLIPS, "none"),  # type: ignore[arg-type]
         crop=photo_crop_from(crop_raw) if crop_raw is not None else None,
         resize=parse_resize(resize_raw) if resize_raw is not None else None,
@@ -445,6 +448,10 @@ def _encode(image: Image.Image, target: str, edit: PhotoEdit, source: _Source) -
     elif target == "webp":
         colour = image.convert("RGBA" if image.mode in ("RGBA", "LA") else "RGB")
         colour.save(buf, "WEBP", quality=edit.quality, method=6, **extra)
+    elif target == "avif":
+        image.convert("RGBA" if image.mode in ("RGBA", "LA") else "RGB").save(
+            buf, "AVIF", quality=edit.quality, speed=7, **extra
+        )
     else:
         _png_ready(image, False).save(buf, "PNG", optimize=True, **extra)
     return buf.getvalue()
@@ -477,6 +484,9 @@ def edit_photo(name: str, data: bytes, edit: PhotoEdit) -> EditedPhoto:
             return EditedPhoto(out_name, stripped, media, image.width, image.height, len(data), len(stripped))
 
     image = _turn(image, edit.rotate, edit.flip)
+    if edit.straighten:
+        fill = {"RGB": edit.background, "RGBA": (0,0,0,0), "L": 255, "LA": (0,0)}[image.mode]
+        image = image.rotate(-edit.straighten, Image.Resampling.BICUBIC, fillcolor=fill)
     if edit.crop:
         image = _cut(image, edit.crop)
     if edit.resize:

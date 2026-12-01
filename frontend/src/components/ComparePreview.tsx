@@ -9,6 +9,10 @@ export function ComparePreview({ original, revised, page, result, selected, dpi,
   result?: ComparisonPage; selected?: Difference; dpi: number; schedule?: ComparisonScheduler
 }) {
   const leftHost = useRef<HTMLDivElement>(null), rightHost = useRef<HTMLDivElement>(null)
+  const composed = useRef<HTMLCanvasElement>(null)
+  const [mode, setMode] = useState('Side by side')
+  const [opacity, setOpacity] = useState(0.5)
+  const [paused, setPaused] = useState(false)
   const [ownSchedule] = useState(createComparisonScheduler)
   const schedule = sharedSchedule ?? ownSchedule
   const request = useMemo(() => ({ original, revised, page, dpi }), [original, revised, page, dpi])
@@ -62,10 +66,41 @@ export function ComparePreview({ original, revised, page, result, selected, dpi,
     return () => { controller.abort(); for (const c of canvases) c.remove(); if (settled) release() }
   }, [request, original, revised, page, dpi, schedule])
 
+  useEffect(() => {
+    const output = composed.current
+    if (!view || !output || mode === 'Side by side') return
+    const context = output.getContext('2d')
+    if (!context) return
+    output.width = view.size.width; output.height = view.size.height
+    const first = leftHost.current?.querySelector('canvas')
+    const second = rightHost.current?.querySelector('canvas')
+    const frame = (source: HTMLCanvasElement | null | undefined, available: Geometry | null) => {
+      if (source && available) context.drawImage(source, 0, 0)
+      else { context.fillStyle = '#ffffff'; context.fillRect(0, 0, output.width, output.height) }
+    }
+    const draw = (showOriginal: boolean) => {
+      context.globalAlpha = 1; context.globalCompositeOperation = 'source-over'
+      frame(first, view.geometry[0])
+      if (mode === 'Blink' && showOriginal) return
+      if (mode === 'Overlay') context.globalAlpha = opacity
+      if (mode === 'Pixel difference') context.globalCompositeOperation = 'difference'
+      frame(second, view.geometry[1])
+    }
+    let originalFrame = true
+    draw(originalFrame)
+    const timer = mode === 'Blink' && !paused ? window.setInterval(() => { originalFrame = !originalFrame; draw(originalFrame) }, 800) : undefined
+    return () => { window.clearInterval(timer); output.width = 0; output.height = 0 }
+  }, [view, mode, opacity, paused])
+
   return <div className="space-y-3">
-    {!view && !error && <p role="status" className="text-sm text-zinc-500">Rendering side-by-side previews…</p>}
+    <div className="flex flex-wrap items-center gap-4 text-sm"><label>Comparison view <select value={mode} onChange={(e) => setMode(e.target.value)} className="rounded border px-2 py-1">{['Side by side', 'Overlay', 'Blink', 'Pixel difference'].map((m) => <option key={m}>{m}</option>)}</select></label>
+      {mode === 'Overlay' && <label>Revised opacity <input type="range" min={0} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(e.target.valueAsNumber)} /> {Math.round(opacity * 100)}%</label>}
+      {mode === 'Blink' && <button type="button" onClick={() => setPaused(!paused)} className="text-rose-600">{paused ? 'Resume blink' : 'Pause on original'}</button>}
+    </div>
+    {mode !== 'Side by side' && view && <div><canvas ref={composed} aria-label={`${mode} of page ${page}`} className="mx-auto max-h-[72vh] max-w-full border" />{mode === 'Pixel difference' && <p className="text-xs text-zinc-500">Black pixels match. Brighter pixels show larger channel differences.</p>}</div>}
+    {!view && !error && <p role="status" className="text-sm text-zinc-500">{mode === 'Side by side' ? 'Rendering side-by-side previews…' : 'Rendering page comparison…'}</p>}
     {error && <ErrorMessage>{error}</ErrorMessage>}
-    <div className="overflow-x-auto pb-2">
+    <div className={mode === 'Side by side' ? "overflow-x-auto pb-2" : "hidden"}>
       <div className="grid min-w-[540px] grid-cols-2 items-start gap-4">
         {['Original', 'Revised'].map((label, i) => {
           const geometry = view?.geometry[i]

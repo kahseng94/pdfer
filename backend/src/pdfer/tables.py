@@ -11,7 +11,7 @@ import pdfplumber
 import pikepdf
 
 from pdfer import core
-from pdfer.spreadsheets import Cancelled
+from pdfer.cancellation import Cancelled
 
 MAX_PAGES = 200
 MAX_CELLS = 2_000_000

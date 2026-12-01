@@ -152,8 +152,10 @@ def unlock(data: bytes, name: str = "file", password: str = "") -> bytes:
         return _save(pdf)
 
 
-def restrict_permissions(data: bytes, owner: str, *, printing: bool, copying: bool, editing: bool, name: str, password: str) -> bytes:
-    """An empty user password opens the document with the selected reader permissions."""
+def restrict_permissions(data: bytes, owner: str, *, printing: bool, copying: bool, editing: bool, name: str, password: str, opening: str = "") -> bytes:
+    """Set independent owner and opening passwords with reader permissions."""
+    if "\0" in opening or len(opening.encode("utf-8")) > 127 or opening == owner:
+        raise PdfToolError("Use a different opening password of at most 127 UTF-8 bytes without null characters.")
     if not owner or "\0" in owner or len(owner.encode("utf-8")) > 127:
         raise PdfToolError("Enter a permissions password of 1 to 127 UTF-8 bytes without null characters.")
     allow = pikepdf.Permissions(
@@ -162,7 +164,7 @@ def restrict_permissions(data: bytes, owner: str, *, printing: bool, copying: bo
     )
     with _open(data, name, password) as pdf:
         out = BytesIO()
-        pdf.save(out, encryption=pikepdf.Encryption(owner=owner, user="", allow=allow, R=6))
+        pdf.save(out, encryption=pikepdf.Encryption(owner=owner, user=opening, allow=allow, R=6))
         return out.getvalue()
 
 
@@ -265,6 +267,7 @@ class PageLayout:
     crop: tuple[float, float, float, float]
     resize: tuple[float, float] | None
     padding: tuple[float, float, float, float] | None = None
+    crops: dict[int, tuple[float, ...]] | None = None
 
 
 def parse_page_layout(spec: str, total: int) -> PageLayout | None:
@@ -303,7 +306,11 @@ def parse_page_layout(spec: str, total: int) -> PageLayout | None:
     margins = tuple(dimension(crop, edge, 0) for edge in ("top", "right", "bottom", "left")) if crop is not None else (0., 0., 0., 0.)
     size = (dimension(resize, "width", 1), dimension(resize, "height", 1)) if resize is not None else None
     added = tuple(dimension(padding, edge, 0) for edge in ("top", "right", "bottom", "left")) if padding is not None else None
-    return PageLayout(frozenset(pages), margins, size, added)
+    crops = value.get("crops", {})
+    if not isinstance(crops, dict) or not set(crops).issubset({str(n) for n in pages}) or any(not isinstance(row, dict) for row in crops.values()):
+        raise PdfToolError("Per-page crops must refer to selected output pages.")
+    per_page = {int(n): tuple(dimension(row, edge, 0) for edge in ("top", "right", "bottom", "left")) for n, row in crops.items()}
+    return PageLayout(frozenset(pages), margins, size, added, per_page or None)
 
 
 def organize(data: bytes, ops: Sequence[PageOp], name: str = "file", password: str = "", *, layout: PageLayout | None = None) -> bytes:
@@ -333,8 +340,9 @@ def organize(data: bytes, ops: Sequence[PageOp], name: str = "file", password: s
                 if rotation:
                     new_page.rotate(rotation, relative=True)
                 if layout is not None and position in layout.pages:
-                    if any(layout.crop) or layout.resize is not None:
-                        _layout_page(out, new_page, layout, position)
+                    effective = replace(layout, crop=layout.crops[position]) if layout.crops and position in layout.crops else layout
+                    if any(effective.crop) or effective.resize is not None:
+                        _layout_page(out, new_page, effective, position)
                     if layout.padding and any(layout.padding):
                         _add_margins(out, new_page, layout.padding)
             if keep_document:

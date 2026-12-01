@@ -4,7 +4,7 @@ import { MAX_OFFICE_BYTES, OFFICE_FORMATS, type OfficeKind } from './office'
 import { MAX_CSV_BYTES, MAX_WORKBOOK_BYTES } from './spreadsheets'
 import { MAX_MARKDOWN_BYTES } from './markdown'
 
-export type FileKind = 'pdf' | 'image' | 'photo' | 'png' | 'jpg' | 'word' | 'excel' | 'powerpoint' | 'xlsx' | 'csv' | 'sheet' | 'markdown' | 'html' | 'compressible'
+export type FileKind = keyof typeof FILE_KINDS
 
 type KindSpec = {
   /** The `accept` attribute for a file input. */
@@ -58,7 +58,7 @@ function officeFormatHint(kind: OfficeKind) {
   return `${OFFICE_FORMATS[kind].extensions} · Up to ${MAX_OFFICE_BYTES / (1024 * 1024)} MB`
 }
 
-export const FILE_KINDS: Record<FileKind, KindSpec> = {
+export const FILE_KINDS = {
   html: {
     accept: '.htm,.html,text/html', formatHint: 'HTML documents (.html, .htm)', one: 'an HTML document', many: 'HTML documents',
     is: (f) => f.type.split(';')[0] === 'text/html' || /\.html?$/i.test(f.name),
@@ -66,6 +66,12 @@ export const FILE_KINDS: Record<FileKind, KindSpec> = {
   pdf: PDF,
   image: IMAGE,
   photo: PHOTO,
+  'convertible-photo': {
+    ...PHOTO,
+    accept: PHOTO.accept + ',image/svg+xml,.svg',
+    formatHint: PHOTO.formatHint + ', plus SVG artwork',
+    is: (f) => PHOTO.is(f) || f.type === 'image/svg+xml' || /\.svg$/i.test(f.name),
+  },
   png: {
     accept: 'image/png,.png', one: 'a PNG image', many: 'PNG images',
     formatHint: 'PNG images (.png)',
@@ -99,6 +105,7 @@ export const FILE_KINDS: Record<FileKind, KindSpec> = {
     formatHint: `Excel workbooks (.xlsx, .xlsm) and CSV files (.csv, .tsv) · Up to ${MAX_WORKBOOK_BYTES / (1024 * 1024)} MB`,
     one: 'a spreadsheet', many: 'spreadsheets', is: (f) => XLSX.is(f) || CSV.is(f),
   },
+  text: { accept: '.txt,text/plain', formatHint: 'Plain text (.txt)', one: 'a text file', many: 'text files', is: (file) => file.type === 'text/plain' || /\.txt$/i.test(file.name) },
   markdown: {
     accept: '.md,.markdown,.mdown,.mkd,.mkdn,text/markdown',
     formatHint: `Markdown files (.md, .markdown) · Up to ${MAX_MARKDOWN_BYTES / (1024 * 1024)} MB`,
@@ -112,7 +119,7 @@ export const FILE_KINDS: Record<FileKind, KindSpec> = {
     many: 'PDFs or images',
     is: (f) => PDF.is(f) || IMAGE.is(f) || f.type === 'image/webp' || f.name.toLowerCase().endsWith('.webp'),
   },
-}
+} satisfies Record<string, KindSpec>
 
 /** Keep the files of the wanted kind, in order; `skipped` counts the rest. */
 export function pickFiles(files: Iterable<File>, kind: FileKind): { wanted: File[]; skipped: number } {

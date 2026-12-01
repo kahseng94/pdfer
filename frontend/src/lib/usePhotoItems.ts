@@ -35,6 +35,7 @@ export function usePhotoItems(tool: ToolId, active: boolean, options: { single?:
   const [items, setItems] = useState<PhotoItem[]>([])
   const [skipped, setSkipped] = useState(0)
   const urls = useRef(new Set<string>())
+  const kind = tool === 'photo-convert' ? 'convertible-photo' : 'photo'
   const single = options.single ?? false
 
   useEffect(
@@ -57,7 +58,7 @@ export function usePhotoItems(tool: ToolId, active: boolean, options: { single?:
   }
 
   function add(files: File[]) {
-    const { wanted, skipped } = pickFiles(files, 'photo')
+    const { wanted, skipped } = pickFiles(files, kind)
     setSkipped(skipped)
     if (!wanted.length) return
     const chosen = single ? wanted.slice(0, 1) : wanted
@@ -116,14 +117,14 @@ export function usePhotoItems(tool: ToolId, active: boolean, options: { single?:
     if (!active) return
     function onPaste(e: ClipboardEvent) {
       if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) return
-      const { wanted } = pickFiles(e.clipboardData?.files ?? [], 'photo')
+      const { wanted } = pickFiles(e.clipboardData?.files ?? [], kind)
       if (!wanted.length) return
       e.preventDefault()
       addLatest.current(wanted.map(named))
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
-  }, [active])
+  }, [active, kind])
 
   return { items, add, noteSkipped, remove, clear, dragging, skipped }
 }

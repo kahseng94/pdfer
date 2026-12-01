@@ -8,6 +8,7 @@ import { COMPARE_LIMITS, COMPARE_RESOLUTIONS, DEFAULT_COMPARE, comparePdfs, comp
 import { textFile } from '../lib/pdfText'
 import { usePdfLoader } from '../lib/usePdfLoader'
 import { useWindowDrop } from '../lib/windowDrop'
+import { changePercent } from '../lib/pdfCompare'
 import { ComparePreview } from './ComparePreview'
 import { Dropzone } from './Dropzone'
 import { Button, DropOverlay, ErrorMessage, FIELD } from './ui'
@@ -176,13 +177,13 @@ export function CompareTool({ active = true }: { active?: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={() => choosePage(page - 1)} disabled={page <= 1} className={LINK}>Previous page</button>
         <label className="flex items-center gap-2 text-sm">Page pair<select aria-label="Comparison page pair" value={page} onChange={(e) => choosePage(Number(e.target.value))} className={FIELD}>
-          {Array.from({ length: total }, (_, i) => <option key={i} value={i + 1}>{i + 1}{pages && ` · ${pages[i].status}${pages[i].warnings.length ? ' (text incomplete)' : ''}`}</option>)}
+          {Array.from({ length: total }, (_, i) => <option key={i} value={i + 1}>{i + 1}{pages && ` · ${pages[i].status} · ${changePercent(pages[i])}${pages[i].warnings.length ? ' (text incomplete)' : ''}`}</option>)}
         </select>of {total}</label>
         <button type="button" onClick={() => choosePage(page + 1)} disabled={page >= total} className={LINK}>Next page</button>
       </div>
       {currentPage && <div className="space-y-1 text-sm">
         <p className="font-medium">Page {page}: {currentPage.status}{currentPage.geometryChanged && ' · Visible page dimensions changed'}</p>
-        <p className="text-xs text-zinc-500">{currentPage.regions.length} highlighted regions · {currentPage.dpi.toFixed(1)} effective DPI. Pink marks visual changes on both sides; orange marks the selected region or changed page boundary.</p>
+        <p className="text-xs text-zinc-500">{changePercent(currentPage)} of page pixels changed · {currentPage.regions.length} highlighted regions · {currentPage.dpi.toFixed(1)} effective DPI. Pink marks visual changes on both sides; orange marks the selected region or changed page boundary.</p>
         {currentPage.groupedRegions && <p>Many visual regions were grouped into one bounding area.</p>}
       </div>}
       {active && <ComparePreview key={`${revision}:${page}:${!!inputs.original.doc}:${!!inputs.revised.doc}`} original={inputs.original.doc} revised={inputs.revised.doc} page={page} result={currentPage} selected={current} dpi={settings.dpi} schedule={schedule} />}

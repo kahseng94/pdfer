@@ -48,6 +48,28 @@ export async function drawSignature(strokes: readonly InkStroke[]): Promise<File
   } finally { canvas.width = 0; canvas.height = 0 }
 }
 
+export async function typedSignature(value: string): Promise<File> {
+  const name = value.trim()
+  if (!name || name.length > 120) throw new Error('Enter a signer’s name with up to 120 characters.')
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Could not render the signature.')
+  const font = 'italic 80px cursive'
+  context.font = font
+  const metrics = context.measureText(name)
+  const left = Math.max(0, metrics.actualBoundingBoxLeft)
+  const ascent = Math.max(1, metrics.actualBoundingBoxAscent)
+  canvas.width = Math.ceil(left + Math.max(metrics.width, metrics.actualBoundingBoxRight) + 12)
+  canvas.height = Math.ceil(ascent + Math.max(0, metrics.actualBoundingBoxDescent) + 12)
+  try {
+    context.font = font
+    context.fillStyle = '#111827'
+    context.fillText(name, left + 6, ascent + 6)
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Could not save the typed signature.')), 'image/png'))
+    return new File([blob], 'signature.png', { type: 'image/png' })
+  } finally { canvas.width = 0; canvas.height = 0 }
+}
+
 export function fitSignature<T extends SignaturePlacement>(placement: T, page: SignaturePage): T {
   const maximum = Math.min(page.width, page.height * placement.aspect)
   const width = Math.min(Math.max(placement.width, Math.min(12, maximum)), maximum)

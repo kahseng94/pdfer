@@ -2,7 +2,7 @@
 
 from io import BytesIO
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 import qrcode
 from qrcode.image.svg import SvgPathImage
 from qrcode.exceptions import DataOverflowError
@@ -25,15 +25,17 @@ def qr(payload, v, name):
     if len(payload.encode()) > 2400:
         raise ValueError("Use a shorter payload for a scannable QR code.")
     code = qrcode.QRCode(
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        error_correction=getattr(qrcode.constants, "ERROR_CORRECT_" + (v.text("correction") or "M")),
         box_size=v.number("scale", 2, 16, integer=True),
-        border=4,
+        border=v.number("border", 0, 16, integer=True) if v.text("border") else 4,
     )
     code.add_data(payload)
     try:
         code.make(fit=True)
     except DataOverflowError:
         raise ValueError("The payload exceeds the QR capacity at this correction level.") from None
+    if v.text("dots") == "Round":
+        return rounded_qr(code, name, v.text("format"))
     if v.text("format") == "SVG":
         out = BytesIO()
         code.make_image(image_factory=SvgPathImage).save(out)
@@ -43,6 +45,38 @@ def qr(payload, v, name):
         picture(code.make_image(fill_color="black", back_color="white").get_image()),
         "image/png",
     )
+
+
+def rounded_qr(code, name, image_format):
+    matrix = code.modules
+    n = len(matrix)
+    size = n + code.border * 2
+    scale = code.box_size
+    raster = Image.new("RGB", (size * scale, size * scale), "white") if image_format == "PNG" else None
+    draw = ImageDraw.Draw(raster) if raster else None
+    shapes = []
+    centers = qrcode.util.pattern_position(code.version)
+    for y, row in enumerate(matrix):
+        for x, dark in enumerate(row):
+            if not dark:
+                continue
+            finder = (x < 8 and (y < 8 or y >= n - 8)) or (x >= n - 8 and y < 8)
+            alignment = any(abs(x - a) <= 2 for a in centers) and any(abs(y - b) <= 2 for b in centers)
+            square = finder or alignment or x == 6 or y == 6
+            xx, yy = x + code.border, y + code.border
+            if draw:
+                bounds = (xx * scale, yy * scale, (xx + 1) * scale - 1, (yy + 1) * scale - 1)
+                (draw.rectangle if square else draw.ellipse)(bounds, fill="black")
+            elif square:
+                shapes.append(f'<rect x="{xx}" y="{yy}" width="1" height="1"/>')
+            else:
+                shapes.append(f'<circle cx="{xx + .5}" cy="{yy + .5}" r=".5"/>')
+    if raster:
+        return Download(name + ".png", picture(raster), "image/png")
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" '
+           f'width="{size*scale}" height="{size*scale}"><rect width="100%" height="100%" fill="white"/>'
+           + "".join(shapes) + "</svg>")
+    return Download(name + ".svg", svg.encode(), "image/svg+xml")
 
 
 def wifi_escape(value):

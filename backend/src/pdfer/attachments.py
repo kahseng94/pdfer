@@ -109,9 +109,13 @@ def _describe(entry_id: str, spec, page: int | None, annot) -> dict:
     }
 
 
+def inventory(pdf: pikepdf.Pdf) -> list[dict]:
+    return [_describe(entry_id, spec, page, annot) for entry_id, spec, page, _, annot in _entries(pdf)]
+
+
 def read(data: bytes, name: str = "document.pdf", password: str = "") -> dict:
     with core._open(data, name, password) as pdf:
-        return {"attachments": [_describe(entry_id, spec, page, annot) for entry_id, spec, page, _, annot in _entries(pdf)]}
+        return {"attachments": inventory(pdf)}
 
 
 def extract(data: bytes, ids: list[str] | None = None, name: str = "document.pdf", password: str = "") -> list[tuple[str, bytes]]:

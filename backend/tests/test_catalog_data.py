@@ -16,7 +16,7 @@ def run(slug, **parameters):
     return tool.run(tool.inputs(parameters))
 
 
-def test_seven_routes():
+def test_data_routes():
     client = TestClient(app)
     expect = {
         "csv-chart",
@@ -27,11 +27,10 @@ def test_seven_routes():
         "standard-deviation",
         "percentile-calculator",
     }
-    assert (
-        set(BY_ID)
-        == {r["id"] for r in client.get("/api/catalog/tools").json() if r["group"] == "Data"}
-        == expect
-    )
+    browser = {"csv-studio", "csv-cleaner", "csv-analyzer", "csv-missing", "csv-validator",
+               "tsv-to-csv", "csv-to-tsv", "csv-delimiter-converter"}
+    assert set(BY_ID) == expect
+    assert {r["id"] for r in client.get("/api/catalog/tools").json() if r["group"] == "Data"} == expect | browser
     for slug in expect:
         assert client.post("/api/catalog/" + slug, data={"values": "{}"}).status_code == 200
 

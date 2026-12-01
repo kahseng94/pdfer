@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 .signature-checker {
   background-color: white;
@@ -21,8 +22,7 @@
   --ui-selected: #fff1f2;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme=dark] {
     --ui-background: #09090b;
     --ui-surface: #18181b;
     --ui-raised: #27272a;
@@ -34,7 +34,6 @@
     --ui-accent: #e11d48;
     --ui-accent-ink: #fda4af;
     --ui-selected: #2d1b22;
-  }
 }
 
 body {

@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src/
+!backend/src/**
+!browser/
+!browser/numpy-wheel.py
+!browser/guest.py
+!browser/pdfer-init
+**/__pycache__/

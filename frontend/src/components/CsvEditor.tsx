@@ -3,6 +3,8 @@ import { saveFile } from '../lib/api'
 import { changeCsvStructure, commitCsv, csvEditedFile, pasteCells, redoCsv, setCsvCell, undoCsv, type CsvDocument, type CsvHistory, type CsvSource } from '../lib/csvEditor'
 import { csvMatcher, deduplicateCsv, filterCsvRows, pasteFilteredCsv, replaceCsv, sortCsv, trimCsv, type CsvFilter, type CsvSort } from '../lib/csvOperations'
 import { CsvDataTools } from './CsvDataTools'
+import { CsvInsights } from '../developer/packs/parity-data/CsvInsights'
+import { transform } from '../developer/packs/parity-data/profile'
 import { useHandoff } from '../lib/handoff'
 import { cellName, columnName, columnWidths, cellKey, type CellPosition, type SheetView } from '../lib/sheetView'
 import { SheetGrid, type GridEditor } from './SheetGrid'
@@ -11,7 +13,7 @@ import { ErrorMessage, FIELD } from './ui'
 type DraftCell = { cell: CellPosition; value: string }
 const BUTTON = 'rounded-md border border-zinc-300 px-2.5 py-1.5 text-sm hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800'
 
-export function CsvEditor({ file, source, onDirty, onClose }: { file: File; source: CsvSource; onDirty: (dirty: boolean) => void; onClose: () => void }) {
+export function CsvEditor({ file, source, onDirty, onClose, workspace }: { workspace?: 'studio' | 'cleaner'; file: File; source: CsvSource; onDirty: (dirty: boolean) => void; onClose: () => void }) {
   const [history, setHistory] = useState<CsvHistory>({ past: [], present: source.document, future: [] })
   const latest = useRef(history)
   const [saved, setSaved] = useState(source.document)
@@ -183,6 +185,16 @@ export function CsvEditor({ file, source, onDirty, onClose }: { file: File; sour
       <button type="button" className={BUTTON} disabled={!hasSelection} onClick={() => changeStructure('column', selected.column + 1)}>Insert column right</button>
       <button type="button" className={BUTTON} disabled={!hasSelection || document.columns === 1} onClick={() => changeStructure('column', selected.column, true)}>Delete column</button>
     </div>
+    {workspace && <CsvInsights doc={document} header={header} studio={workspace === 'studio'} onTransform={(operation, column, argument) => {
+      finish()
+      attempt(() => {
+        const current = latest.current.present
+        const next = transform(current, header, column, operation, argument)
+        if (next.columns !== current.columns) resetColumns()
+        commit(next)
+        setNotice(next === current ? 'No cells changed.' : 'Applied ' + operation.toLowerCase() + '.')
+      })
+    }} />}
     <CsvDataTools key={controlsVersion} document={document} header={header} onHeader={(value) => { finish(); setHeader(value) }} filters={filters} onFilters={applyFilters} onSort={applySort} onClean={clean}
       scope={scope} onScope={setScope} columnOnly={columnOnly} onColumnOnly={setColumnOnly} selectedColumn={selected.column} />
     {filters.length > 0 && <p role="status" className="text-sm text-zinc-500">Showing {visibleRows.length - (header ? 1 : 0)} of {document.rows.length - (header ? 1 : 0)} data rows{header ? ' plus the header' : ''}. Download CSV includes hidden rows; Download filtered CSV includes the matching rows{header ? ' and header' : ''}.</p>}

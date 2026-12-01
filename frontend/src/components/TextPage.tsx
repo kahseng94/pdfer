@@ -5,8 +5,9 @@ import { matchKey, runHighlights, type PageText, type TextMatch } from '../lib/p
 import { ErrorMessage } from './ui'
 
 /** A selectable text layer aligned with the rendered PDF, including rotation and page scaling. */
-export function TextPage({ doc, page, matches, current }: {
+export function TextPage({ doc, page, matches, current, zoom = 1 }: {
   doc: PDFDocumentProxy
+  zoom?: number
   page: PageText
   matches: readonly TextMatch[]
   current: TextMatch | null
@@ -40,7 +41,7 @@ export function TextPage({ doc, page, matches, current }: {
     doc.getPage(page.page).then(async (source) => {
       if (cancelled) return
       const base = source.getViewport({ scale: 1 })
-      const scale = Math.min(width / base.width, 750 / base.height)
+      const scale = Math.min(width / base.width, 750 / base.height) * zoom
       const viewport = source.getViewport({ scale })
       const pixels = source.getViewport({ scale: scale * Math.min(window.devicePixelRatio || 1, 2) })
       element.width = Math.ceil(pixels.width)
@@ -61,7 +62,7 @@ export function TextPage({ doc, page, matches, current }: {
       if (!cancelled) setError(`Could not preview page ${page.page}: ${err.message}`)
     })
     return () => { cancelled = true; task?.cancel(); layer?.cancel() }
-  }, [doc, page, width])
+  }, [doc, page, width, zoom])
 
   useEffect(() => {
     const rendered = renderedLayer.current
@@ -92,7 +93,7 @@ export function TextPage({ doc, page, matches, current }: {
   }, [ready, page, matches, current])
 
   const loaded = ready?.page === page
-  return <div ref={container} className="min-w-0">
+  return <div ref={container} className="min-w-0 max-h-[80vh] overflow-auto">
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {!loaded && !error && <p role="status" className="mb-2 text-sm text-zinc-500">Rendering page {page.page}…</p>}
     <div className={`relative mx-auto overflow-hidden bg-white shadow-sm ${!loaded ? 'invisible' : ''}`} style={{ width: dimensions.width || '100%', height: dimensions.height || 'auto' }}>

@@ -3,9 +3,9 @@ import { withImageDpi } from './imageDpi'
 import type { PDFDocumentProxy } from './pdf'
 import { pagesIn, parseSpec } from './ranges'
 
-export type PdfImageFormat = 'png' | 'jpeg'
+export type PdfImageFormat = 'png' | 'jpeg' | 'webp'
 export const IMAGE_RESOLUTIONS = [72, 150, 300] as const
-export type ImageResolution = (typeof IMAGE_RESOLUTIONS)[number]
+export type ImageResolution = number
 export type ExportProgress = { completed: number; total: number; page: number }
 
 // Render one page at a time and reject allocations likely to exhaust a tab.
@@ -29,7 +29,7 @@ function stem(name: string): string {
 }
 
 export function pageImageName(name: string, page: number, total: number, format: PdfImageFormat): string {
-  return `${stem(name)}_page-${String(page).padStart(String(total).length, '0')}.${format === 'jpeg' ? 'jpg' : 'png'}`
+  return `${stem(name)}_page-${String(page).padStart(String(total).length, '0')}.${format === 'jpeg' ? 'jpg' : format}`
 }
 
 function encode(canvas: HTMLCanvasElement, format: PdfImageFormat): Promise<Blob> {
@@ -37,8 +37,8 @@ function encode(canvas: HTMLCanvasElement, format: PdfImageFormat): Promise<Blob
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob?.type === type) resolve(blob)
-      else reject(new Error('Could not encode the image. Try a lower resolution.'))
-    }, type, format === 'jpeg' ? 0.92 : undefined)
+      else reject(new Error(`Could not encode ${format.toUpperCase()} in this browser. Choose another format or a lower resolution.`))
+    }, type, format === 'png' ? undefined : 0.92)
   })
 }
 
@@ -55,7 +55,7 @@ export async function pdfToImages(
   },
 ): Promise<File> {
   const { name, spec, format, dpi, signal, onProgress } = options
-  if (!IMAGE_RESOLUTIONS.includes(dpi)) throw new Error('Choose 72, 150 or 300 DPI.')
+  if (!Number.isInteger(dpi) || dpi < 1 || dpi > 65535) throw new Error('Enter a resolution between 1 and 65535 DPI.')
   const pages = exportPages(spec, doc.numPages)
   signal.throwIfAborted()
   const chunks: BlobPart[] = []
@@ -96,10 +96,13 @@ export async function pdfToImages(
         signal.throwIfAborted()
         const blob = await encode(canvas, format)
         signal.throwIfAborted()
-        const bytes = withImageDpi(new Uint8Array(await blob.arrayBuffer()), format, dpi)
+        const encoded = new Uint8Array(await blob.arrayBuffer())
+        const bytes = format === 'webp' ? encoded : withImageDpi(encoded, format, dpi)
         signal.throwIfAborted()
         // PNG and JPEG are already compressed. Store each image as it finishes.
-        const entry = new ZipPassThrough(pageImageName(name, number, doc.numPages, format))
+        const filename = pageImageName(name, number, doc.numPages, format)
+        if (format === 'webp' && pages.length === 1) return new File([bytes], filename, { type: 'image/webp' })
+        const entry = new ZipPassThrough(filename)
         zip.add(entry)
         entry.push(bytes, true)
         if (zipError) throw zipError

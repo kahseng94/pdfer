@@ -27,7 +27,8 @@ export function SkippedNotice({ count }: { count: number }) {
 }
 
 /** The empty state: a dropzone and the paste hint. */
-export function PhotoEmpty({ title, multiple, onFiles, onSkipped, dragging, skipped }: {
+export function PhotoEmpty({ title, multiple, onFiles, onSkipped, dragging, skipped, kind = 'photo' }: {
+  kind?: 'photo' | 'convertible-photo'
   title: string
   multiple: boolean
   onFiles: (files: File[]) => void
@@ -39,7 +40,7 @@ export function PhotoEmpty({ title, multiple, onFiles, onSkipped, dragging, skip
     <div className="space-y-4">
       {dragging && <DropOverlay label={multiple ? 'Drop photos to add' : 'Drop a photo to open'} />}
       <SkippedNotice count={skipped} />
-      <Dropzone kind="photo" multiple={multiple} title={title} onFiles={onFiles} onSkipped={onSkipped} />
+      <Dropzone kind={kind} multiple={multiple} title={title} onFiles={onFiles} onSkipped={onSkipped} />
       <p className="text-center text-sm text-zinc-500">You can also paste a photo.</p>
     </div>
   )
@@ -76,7 +77,8 @@ export function Thumb({ item, className = '', style }: { item: PhotoItem; classN
 }
 
 /** The photos a batch tool is working on, each with what it will become or became, and a place to add more. */
-export function PhotoList({ items, onAdd, onSkipped, onRemove, onClear, detail, thumbStyle }: {
+export function PhotoList({ items, onAdd, onSkipped, onRemove, onClear, detail, thumbStyle, kind = 'photo' }: {
+  kind?: 'photo' | 'convertible-photo'
   items: PhotoItem[]
   onAdd: (files: File[]) => void
   onSkipped: (files: File[]) => void
@@ -127,7 +129,7 @@ export function PhotoList({ items, onAdd, onSkipped, onRemove, onClear, detail, 
           </li>
         ))}
       </ul>
-      <Dropzone kind="photo" multiple compact title="Add more photos" onFiles={onAdd} onSkipped={onSkipped} />
+      <Dropzone kind={kind} multiple compact title="Add more photos" onFiles={onAdd} onSkipped={onSkipped} />
     </div>
   )
 }

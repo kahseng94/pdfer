@@ -7,7 +7,8 @@ from pdfer.catalog.packs.security import eff_words
 def test_passphrases_use_the_complete_local_wordlist():
     client = TestClient(app)
     scope = {r["id"] for r in client.get("/api/catalog/tools").json() if r["group"] == "Security"}
-    assert scope == {"encrypt-text", "decrypt-text", "encrypt-file", "decrypt-file", "passphrase-generator"}
+    assert scope == {"encrypt-text", "decrypt-text", "encrypt-file", "decrypt-file", "passphrase-generator",
+                     "key-pair-generator", "rsa-key-generator", "jwt-inspect", "password-generator", "text-redactor"}
     words = eff_words()
     assert len(set(words)) == 7776 and words[0] == "abacus" and words[-1] == "zoom"
     r = client.post(

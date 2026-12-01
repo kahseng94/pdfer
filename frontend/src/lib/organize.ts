@@ -5,17 +5,18 @@ export type PageSize = { width: number; height: number }
 export type CropMargins = { top: number; right: number; bottom: number; left: number }
 export type OrganizeItem = PageOp & { id: string }
 export type OrganizeSettings = {
+  autoCrop?: boolean
   cropEnabled: boolean
   resizeEnabled: boolean
   paddingEnabled: boolean
   padding: CropMargins
   crop: CropMargins
-  paper: 'a4' | 'letter' | 'custom'
+  paper: 'a3' | 'a4' | 'a5' | 'letter' | 'legal' | 'custom'
   orientation: 'portrait' | 'landscape'
   width: number
   height: number
 }
-export type PageLayout = { pages: number[]; crop: CropMargins | null; resize: PageSize | null; padding?: CropMargins }
+export type PageLayout = { pages: number[]; crop: CropMargins | null; resize: PageSize | null; padding?: CropMargins; crops?: Record<number, CropMargins> }
 
 export const EMPTY_CROP: CropMargins = { top: 0, right: 0, bottom: 0, left: 0 }
 export const DEFAULT_ORGANIZE: OrganizeSettings = {
@@ -31,7 +32,7 @@ export function displayedSize(size: PageSize, rotation: number): PageSize {
 
 export function targetSize(settings: OrganizeSettings): PageSize {
   if (settings.paper === 'custom') return { width: settings.width, height: settings.height }
-  const [width, height] = settings.paper === 'a4' ? [210, 297] : [215.9, 279.4]
+  const [width, height] = { a3: [297, 420], a4: [210, 297], a5: [148, 210], letter: [215.9, 279.4], legal: [215.9, 355.6] }[settings.paper]
   return settings.orientation === 'portrait' ? { width, height } : { width: height, height: width }
 }
 
@@ -40,7 +41,7 @@ export function pageLayout(items: readonly OrganizeItem[], selected: ReadonlySet
   if (!settings.cropEnabled && !settings.resizeEnabled && !settings.paddingEnabled) return undefined
   return {
     pages: items.flatMap((item, index) => selected.has(item.id) ? [index + 1] : []),
-    crop: settings.cropEnabled ? settings.crop : null,
+    crop: settings.cropEnabled ? (settings.autoCrop ? EMPTY_CROP : settings.crop) : null,
     resize: settings.resizeEnabled ? targetSize(settings) : null,
     ...(settings.paddingEnabled ? { padding: settings.padding } : {}),
   }
