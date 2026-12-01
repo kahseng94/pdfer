@@ -1,0 +1,7 @@
+EFF Long Wordlist, created by Joseph Bonneau for the Electronic Frontier Foundation, 2016.
+The file security_words_eff.txt is an unmodified copy of the published list.
+Source: https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+Wordlist documentation: https://www.eff.org/dice
+Attribution and license: https://www.eff.org/copyright
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
