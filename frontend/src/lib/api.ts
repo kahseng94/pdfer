@@ -12,6 +12,7 @@ import { validatePdfTarget } from './pdfTarget'
 import type { OfficeKind, OfficeStatus } from './office'
 import type { SheetView } from './sheetView'
 import { parseSummary, type CsvDelimiter, type CsvSummary, type WorkbookSheets, type WorkbookSummary, type CsvColumnTypes, type CsvConversionPreview } from './spreadsheets'
+import { rasterSvg } from './rasterSvg'
 import { parsePhotoResults, type PhotoEdit, type PhotoInfo, type PhotoResult } from './photoEdits'
 import type { TableMode, TableScan } from './pdfTables'
 import type { ImposeSettings } from './imposition'
@@ -453,7 +454,7 @@ export async function photoSheet(file: File, crop: Crop, photoMm: Size, paper: P
  */
 export async function editPhotos(files: File[], edit: PhotoEdit, signal?: AbortSignal): Promise<{ file: File; results: PhotoResult[] }> {
   const body = new FormData()
-  for (const f of files) body.append('files', f)
+  for (const file of files) body.append('files', await rasterSvg(file, signal))
   body.append('edit', JSON.stringify(edit))
   const { file, headers } = await upload('/api/photos/edit', body, files.length === 1 ? 'photo.jpg' : 'photos.zip', signal)
   return { file, results: parsePhotoResults(headers.get('x-results'), files) }
@@ -481,13 +482,14 @@ export async function compressImages(
   level: CompressLevel,
   format: ImageFormat,
   maxKb?: number,
+  signal?: AbortSignal,
 ): Promise<{ file: File; results: ImageResult[] }> {
   const body = new FormData()
   for (const f of files) body.append('files', f)
   body.append('level', level)
   body.append('format', format)
   if (maxKb) body.append('max_kb', String(maxKb))
-  const { file, headers } = await upload('/api/compress-images', body, files.length === 1 ? 'compressed.jpg' : 'images_compressed.zip')
+  const { file, headers } = await upload('/api/compress-images', body, files.length === 1 ? 'compressed.jpg' : 'images_compressed.zip', signal)
   return { file, results: parseImageResults(headers.get('x-results'), files) }
 }
 

@@ -12,6 +12,7 @@ import { PdfCompressionPreview, PdfTargetStatus } from './PdfCompressionPreview'
 import { useResult } from '../lib/result'
 import { useWindowDrop } from '../lib/windowDrop'
 import { Dropzone } from './Dropzone'
+import { ImageCompressionPreview, ImageFolder } from './ImageCompressionPreview'
 import { XIcon } from './icons'
 import { ResultCard } from './ResultCard'
 import { PageThumbnail } from './PageThumbnail'
@@ -151,6 +152,7 @@ export function CompressTool({ active = true }: { active?: boolean }) {
       {overlay}
       {skippedNotice}
       <Dropzone kind="compressible" multiple title="Choose PDFs or images to compress" onFiles={take} />
+      <ImageFolder onFiles={take} />
       <p className="text-center text-sm text-zinc-500">You can also paste an image.</p>
     </div>
   )
@@ -329,6 +331,7 @@ function ImagesCompress({
           ))}
         </ul>
         <Dropzone kind="compressible" multiple compact title="Add more images" onFiles={onAdd} />
+        <ImageFolder onFiles={onAdd} />
       </div>
 
       <LevelPicker name="image-level" levels={IMAGE_LEVELS} value={level} onChange={setLevel}>
@@ -365,6 +368,8 @@ function ImagesCompress({
         With the same format, a picture that doesn’t get smaller comes back as it is. A size limit lowers the quality,
         then the size, until each picture fits.
       </p>
+
+      {limitOk && <ImageCompressionPreview files={items.filter(it => !it.error).map(it => it.file)} level={level} format={format} limit={maxKb ? limit : undefined} />}
 
       {unreadable > 0 && (
         <ErrorMessage>Remove the {unreadable === 1 ? 'image' : `${unreadable} images`} that can’t be read first.</ErrorMessage>

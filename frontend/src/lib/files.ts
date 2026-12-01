@@ -4,7 +4,7 @@ import { MAX_OFFICE_BYTES, OFFICE_FORMATS, type OfficeKind } from './office'
 import { MAX_CSV_BYTES, MAX_WORKBOOK_BYTES } from './spreadsheets'
 import { MAX_MARKDOWN_BYTES } from './markdown'
 
-export type FileKind = 'pdf' | 'image' | 'photo' | 'png' | 'jpg' | 'word' | 'excel' | 'powerpoint' | 'xlsx' | 'csv' | 'sheet' | 'markdown' | 'html' | 'compressible'
+export type FileKind = 'pdf' | 'image' | 'photo' | 'convertible-photo' | 'png' | 'jpg' | 'word' | 'excel' | 'powerpoint' | 'xlsx' | 'csv' | 'sheet' | 'markdown' | 'html' | 'compressible'
 
 type KindSpec = {
   /** The `accept` attribute for a file input. */
@@ -66,6 +66,12 @@ export const FILE_KINDS: Record<FileKind, KindSpec> = {
   pdf: PDF,
   image: IMAGE,
   photo: PHOTO,
+  'convertible-photo': {
+    ...PHOTO,
+    accept: PHOTO.accept + ',image/svg+xml,.svg',
+    formatHint: PHOTO.formatHint + ', plus SVG artwork',
+    is: (f) => PHOTO.is(f) || f.type === 'image/svg+xml' || /\.svg$/i.test(f.name),
+  },
   png: {
     accept: 'image/png,.png', one: 'a PNG image', many: 'PNG images',
     formatHint: 'PNG images (.png)',

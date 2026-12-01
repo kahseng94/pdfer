@@ -44,7 +44,7 @@ export const TOOLS = [
   { id: 'photo-resize', label: 'Resize photos', takes: 'photo' },
   { id: 'photo-crop', label: 'Crop photo', takes: 'photo' },
   { id: 'photo-rotate', label: 'Rotate & flip', takes: 'photo' },
-  { id: 'photo-convert', label: 'Convert images', takes: 'photo' },
+  { id: 'photo-convert', label: 'Convert images', takes: 'convertible-photo' },
   { id: 'photo-adjust', label: 'Adjust photo', takes: 'photo' },
   { id: 'photo-info', label: 'Photo details', takes: 'photo' },
   { id: 'photo', label: 'Passport photo', takes: 'image' },

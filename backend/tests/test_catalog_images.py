@@ -19,7 +19,9 @@ sepia-filter invert-image duotone-generator posterize-image threshold-image embo
 halftone-generator pixel-art-maker colorize-image vignette-effect film-grain blur-image gamma-correction hue-shift
 solarize-image image-color-blindness image-border rounded-corners circle-crop browser-mockup macos-window-frame
 windows-window-frame phone-mockup laptop-mockup gif-maker green-screen-remover meme-generator add-caption
-add-text-to-image image-to-ascii
+add-text-to-image image-to-ascii photo-editor image-compress image-convert image-rotate batch-compress
+image-combine screenshot-stitch-vertical screenshot-stitch-horizontal contact-sheet image-dimensions
+image-filters image-effects image-viewer image-transform batch-crop remove-background remove-white-background signature-extractor
 """.split()
 )
 
@@ -64,6 +66,9 @@ def test_image_entry_points(slug):
     if slug in ("image-compare", "gif-maker"):
         files.append(("files", ("other.png", file(Image.new("RGB", (32, 24), "white")).content, "image/png")))
     response = TestClient(app).post("/api/catalog/" + slug, files=files, data={"values": "{}"})
+    if BY[slug].run is None:
+        assert response.status_code == 400 and "workspace" in response.json()["detail"]
+        return
     assert response.status_code == 200, response.text[:180] if not response.is_success else ""
     assert response.headers["cache-control"] == "no-store"
     mime = response.headers["content-type"]

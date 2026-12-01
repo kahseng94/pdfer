@@ -23,7 +23,7 @@ export function PhotoConvertTool({ active = true }: { active?: boolean }) {
   const count = photos.items.length
 
   if (!count) {
-    return <PhotoEmpty title="Choose images to convert" multiple onFiles={photos.add} onSkipped={photos.noteSkipped} dragging={photos.dragging} skipped={photos.skipped} />
+    return <PhotoEmpty kind="convertible-photo" title="Choose images to convert" multiple onFiles={photos.add} onSkipped={photos.noteSkipped} dragging={photos.dragging} skipped={photos.skipped} />
   }
 
   function outcome(item: PhotoItem) {
@@ -36,11 +36,11 @@ export function PhotoConvertTool({ active = true }: { active?: boolean }) {
     <div className="space-y-5">
       {photos.dragging && <DropOverlay label="Drop images to add" />}
       <SkippedNotice count={photos.skipped} />
-      <PhotoList items={photos.items} onAdd={photos.add} onSkipped={photos.noteSkipped} onRemove={photos.remove} onClear={photos.clear} detail={outcome} />
+      <PhotoList kind="convertible-photo" items={photos.items} onAdd={photos.add} onSkipped={photos.noteSkipped} onRemove={photos.remove} onClear={photos.clear} detail={outcome} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Save as</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {PHOTO_FORMATS.map((f) => (
             <label
               key={f.value}
@@ -78,6 +78,7 @@ export function PhotoConvertTool({ active = true }: { active?: boolean }) {
       <p className="text-sm text-zinc-500">
         {format === 'jpeg' && 'JPEG is the smallest for photos. Quality 90 is hard to tell from the original; 75 is fine for sharing. Transparent areas get the colour chosen above.'}
         {format === 'png' && 'PNG keeps every pixel and transparency, so photos come out large. Best for screenshots, graphics and anything with transparent areas.'}
+        {format === 'avif' && 'AVIF supports transparency and compact photo output. '}
         {format === 'webp' && 'WebP is smaller than JPEG at the same quality and keeps transparency. Browsers and recent apps open it; some older ones do not.'}{' '}
         Animated pictures keep their first frame.{strip ? '' : ' Camera data and the colour profile come along.'}
       </p>

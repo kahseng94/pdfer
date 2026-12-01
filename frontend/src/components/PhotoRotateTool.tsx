@@ -43,11 +43,12 @@ export function OrientationControls({ value, onChange }: { value: Orientation; o
 export function PhotoRotateTool({ active = true }: { active?: boolean }) {
   const photos = usePhotoItems('photo-rotate', active)
   const [orientation, setOrientation] = useState<Orientation>(UPRIGHT)
-  const edit = usePhotoEdit([orientation.turns, orientation.flip, ...photos.items.map((it) => it.file)])
+  const [straighten, setStraighten] = useState(0)
+  const edit = usePhotoEdit([orientation.turns, orientation.flip, straighten, ...photos.items.map((it) => it.file)])
   const ready = readyItems(photos.items)
   const blocked = batchProblem(photos.items)
   const count = photos.items.length
-  const nothing = orientation.turns === 0 && orientation.flip === 'none'
+  const nothing = orientation.turns === 0 && orientation.flip === 'none' && !straighten
 
   if (!count) {
     return <PhotoEmpty title="Choose photos to rotate or flip" multiple onFiles={photos.add} onSkipped={photos.noteSkipped} dragging={photos.dragging} skipped={photos.skipped} />
@@ -71,14 +72,17 @@ export function PhotoRotateTool({ active = true }: { active?: boolean }) {
         onRemove={photos.remove}
         onClear={photos.clear}
         detail={outcome}
-        thumbStyle={{ transform: turnStyle(orientation) }}
+        thumbStyle={{ transform: (straighten ? 'rotate(' + straighten + 'deg) ' : '') + turnStyle(orientation) }}
       />
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <OrientationControls value={orientation} onChange={setOrientation} />
+        <label className="text-sm">Straighten · {straighten}°
+          <input aria-label="Straighten angle" type="range" min="-45" max="45" step="0.1" value={straighten} onChange={e => setStraighten(+e.target.value)} className="block w-40" />
+        </label>
         <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">{describeOrientation(orientation)}</p>
         {!nothing && (
-          <button type="button" onClick={() => setOrientation(UPRIGHT)} className="text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
+          <button type="button" onClick={() => { setOrientation(UPRIGHT); setStraighten(0) }} className="text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
             Reset
           </button>
         )}
@@ -91,13 +95,13 @@ export function PhotoRotateTool({ active = true }: { active?: boolean }) {
       {edit.error && <ErrorMessage>{edit.error}</ErrorMessage>}
       {edit.result.value && (
         <ResultCard file={edit.result.value.file} from="photo-rotate" onDismiss={edit.result.clear}>
-          {totalLine(edit.result.value.results.values(), orientation.turns ? 'rotated' : 'flipped')}
+          {totalLine(edit.result.value.results.values(), orientation.turns || straighten ? 'rotated' : 'flipped')}
         </ResultCard>
       )}
 
       <div className="tool-actions space-y-2">
         <Button
-          onClick={() => edit.run(ready, { rotate: (orientation.turns * 90) as Turn, flip: orientation.flip, suffix: orientation.turns ? 'rotated' : 'flipped' })}
+          onClick={() => edit.run(ready, { rotate: (orientation.turns * 90) as Turn, flip: orientation.flip, ...(straighten ? { straighten } : {}), suffix: orientation.turns || straighten ? 'rotated' : 'flipped' })}
           disabled={edit.busy || nothing || !!blocked || !ready.length}
         >
           {edit.busy ? 'Saving…' : nothing ? 'Choose a turn or a flip' : `Apply to ${count} ${count === 1 ? 'photo' : 'photos'}`}
