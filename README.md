@@ -1,7 +1,7 @@
 # pdfer
 
 Merge, split, organize, print as booklets or several pages per sheet, compare, search, OCR, edit, compress, clean, protect and digitally sign PDFs, manage their attachments, extract their tables to Excel or CSV, convert Word, Excel, PowerPoint, PNG and JPG files to PDF, view Excel and CSV files, convert Excel workbooks to CSV and back, write and preview Markdown, export text or PDF pages as images, compress, resize, crop, rotate, convert and adjust photos, see and remove what they record, or crop a passport photo, on your own computer.
-Nothing is uploaded anywhere: the backend listens on `127.0.0.1` only.
+Document and file processing stays on this computer. The HTTP client sends a request only when you explicitly choose its destination and press Send request.
 
 ## Desktop app
 

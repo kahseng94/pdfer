@@ -126,6 +126,20 @@ async function launch(options = {}) {
     if (!trusted(event)) throw new Error('This action is only available in pdfer.')
     return action()
   })
+  const { sendRequest } = require('./developer-http.cjs')
+  let activeRequest
+  ipcMain.handle('developer:http', async (event, id, spec) => {
+    if (!trusted(event) || typeof id !== 'string') throw new Error('Open the HTTP client in pdfer.')
+    activeRequest?.controller.abort()
+    const controller = new AbortController()
+    activeRequest = { id, controller }
+    try { return await sendRequest(spec, controller.signal) }
+    finally { if (activeRequest?.id === id) activeRequest = undefined }
+  })
+  ipcMain.handle('developer:cancel-http', (event, id) => {
+    if (trusted(event) && activeRequest?.id === id) activeRequest.controller.abort()
+  })
+  contents.once('destroyed', () => activeRequest?.controller.abort())
   handle('updates:state', () => updates.state)
   handle('updates:check', () => updates.check())
   handle('updates:download', () => updates.download())
