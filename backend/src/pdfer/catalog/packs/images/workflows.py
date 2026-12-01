@@ -328,6 +328,6 @@ TOOLS = [
         ],
         "Make contact sheet",
     ),
-    Tool("photo-editor", "Photo Editor", None, [], "Edit photo"),
-    Tool("image-viewer", "Image Viewer", None, [], "View images"),
+    Tool("photo-editor", "Photo Editor", None, [SOURCE], "Edit photo"),
+    Tool("image-viewer", "Image Viewer", None, [SOURCES], "View images"),
 ]
