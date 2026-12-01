@@ -70,7 +70,18 @@ export function SocialComposer({ initial, active }: { initial: string; active: b
   const [guides, setGuides] = useState(true),
     [move, setMove] = useState('Photo')
   const [encoding, setEncoding] = useState<'png' | 'jpeg'>('png')
+  const [author, setAuthor] = useState(''),
+    [domain, setDomain] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
+  const cardImage = useRef<HTMLCanvasElement>(null)
+  const cardLabel =
+    key === 'og'
+      ? 'Open Graph link preview'
+      : key === 'linkedin'
+        ? 'LinkedIn article preview'
+        : key === 'xpost'
+          ? 'X feed preview'
+          : ''
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null)
   const format = formats[key],
     image = photo?.file === file ? photo?.image : undefined
@@ -100,7 +111,14 @@ export function SocialComposer({ initial, active }: { initial: string; active: b
     if (!active) return
     const frame = requestAnimationFrame(() => {
       try {
-        if (canvas.current) drawSocial(canvas.current, format, art, image)
+        if (!canvas.current) return
+        drawSocial(canvas.current, format, art, image)
+        if (cardImage.current) {
+          const thumbnail = cardImage.current
+          thumbnail.width = Math.min(720, format.width)
+          thumbnail.height = Math.round((thumbnail.width * format.height) / format.width)
+          thumbnail.getContext('2d')?.drawImage(canvas.current, 0, 0, thumbnail.width, thumbnail.height)
+        }
       } catch (err) {
         setError((err as Error).message)
       }
@@ -250,6 +268,56 @@ export function SocialComposer({ initial, active }: { initial: string; active: b
           </label>
         )}
       </div>
+      {cardLabel && (
+        <details className="rounded border p-3">
+          <summary className="cursor-pointer font-medium">{cardLabel}</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {key !== 'og' && (
+              <label>
+                Post author
+                <input className={inputClass} value={author} onChange={(e) => setAuthor(e.target.value)} />
+              </label>
+            )}
+            {key !== 'xpost' && (
+              <label>
+                Link domain
+                <input
+                  className={inputClass}
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                  placeholder="example.com"
+                />
+              </label>
+            )}
+          </div>
+          <article
+            aria-label={cardLabel + ' card'}
+            className={
+              'mx-auto mt-3 max-w-md overflow-hidden border bg-white text-zinc-900 ' +
+              (key === 'xpost' ? 'rounded-2xl p-3' : 'rounded')
+            }
+          >
+            {key !== 'og' && (
+              <header className="px-3 py-2">
+                <strong>{author || 'Author'}</strong>
+                {key === 'xpost' && art.subtitle && <p className="mt-1">{art.subtitle}</p>}
+              </header>
+            )}
+            <canvas
+              ref={cardImage}
+              aria-label="Artwork in feed"
+              className={'block w-full ' + (key === 'xpost' ? 'rounded-xl border' : '')}
+            />
+            {key !== 'xpost' && (
+              <div className={'space-y-1 px-3 py-2 ' + (key === 'linkedin' ? 'bg-slate-100' : 'bg-zinc-50')}>
+                {domain.trim() && <small>{domain}</small>}
+                {art.headline && <h3 className="font-semibold">{art.headline}</h3>}
+                {art.subtitle && <p>{art.subtitle}</p>}
+              </div>
+            )}
+          </article>
+        </details>
+      )}
       {fileError && <ErrorMessage>{fileError}</ErrorMessage>}
       <fieldset className="space-y-2">
         <legend className="font-medium">Background and photo</legend>
