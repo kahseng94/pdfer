@@ -69,6 +69,21 @@ def _signature_access(request: Request) -> None:
 _SIGNATURE_HEADERS = {"Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin", "X-Content-Type-Options": "nosniff"}
 
 
+@app.get("/api/workspace/signatures/usage")
+def signature_storage_usage(request: Request) -> Response:
+    _signature_access(request)
+    return JSONResponse(signatures.library_usage(), headers=_SIGNATURE_HEADERS)
+
+
+@app.delete("/api/workspace/signatures")
+def clear_local_signatures(request: Request) -> Response:
+    _signature_access(request)
+    if request.headers.get("x-pdfer-confirm") != "erase-local-data":
+        raise HTTPException(400, "Confirm clearing local data first.")
+    signatures.clear_library()
+    return Response(status_code=204, headers=_SIGNATURE_HEADERS)
+
+
 @app.get("/api/signatures")
 def signature_list(request: Request) -> Response:
     _signature_access(request)

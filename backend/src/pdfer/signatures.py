@@ -69,6 +69,20 @@ def list_signatures() -> list[dict]:
         return [dict(row) for row in connection.execute("SELECT id, name, width, height, created_at FROM signatures ORDER BY created_at DESC, id")]
 
 
+def library_usage() -> dict:
+    with _connection() as connection:
+        if connection is None:
+            return {"count": 0, "bytes": 0}
+        row = connection.execute("SELECT count(*), coalesce(sum(length(image)), 0) FROM signatures").fetchone()
+        return {"count": row[0], "bytes": row[1]}
+
+
+def clear_library() -> None:
+    if library_path().is_file():
+        with _connection(write=True) as connection:
+            connection.execute("DELETE FROM signatures")
+
+
 def save_signature(name: str, image: SignatureImage) -> dict:
     metadata = dict(id=uuid.uuid4().hex, name=validate_name(name), width=image.width, height=image.height, created_at=datetime.now(timezone.utc).isoformat())
     with _connection(write=True) as connection:

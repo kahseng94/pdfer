@@ -66,3 +66,20 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
+
+/** A small cover for recent files. Background previews never open the password dialog. */
+export async function recentPdfCover(file: File): Promise<string> {
+  worker ??= new PDFWorker()
+  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()), worker })
+  try {
+    const document = await task.promise
+    const page = await document.getPage(1)
+    const original = page.getViewport({ scale: 1 })
+    const viewport = page.getViewport({ scale: Math.min(80 / original.width, 64 / original.height) })
+    const canvas = window.document.createElement('canvas')
+    canvas.width = Math.max(1, Math.ceil(viewport.width))
+    canvas.height = Math.max(1, Math.ceil(viewport.height))
+    await page.render({ canvas, viewport }).promise
+    return canvas.toDataURL('image/webp', 0.65)
+  } finally { await task.destroy() }
+}

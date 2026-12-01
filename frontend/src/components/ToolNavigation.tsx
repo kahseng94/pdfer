@@ -7,6 +7,7 @@ function group(label: string, ...ids: ToolId[]) {
 }
 
 const GROUPS = [
+  group('Workspace', 'home'),
   group('Pages & document', 'merge', 'split', 'organize', 'impose', 'bookmarks', 'metadata', 'attachments'),
   group('Read & compare', 'text', 'inspect', 'present', 'compare', 'ocr'),
   group('Edit & annotate', 'edit', 'copy-pdf', 'forms', 'form-builder', 'redact', 'signatures', 'digital-sign', 'stamps'),
@@ -21,6 +22,7 @@ const GROUPS = [
 const navigationTools = GROUPS.flatMap((section) => section.tools)
 
 const TOOL_PATHS: Record<ToolId, string> = {
+  home: 'M3 11l9-8 9 8M5 10v11h5v-7h4v7h5V10',
   inspect: 'M5 3h12v7M5 3v18h7M8 7h6m-6 4h3m8 7 3 3m-2-6a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   present: 'M3 4h18v13H3zM12 17v3m-4 2 4-2 4 2M10 8l5 3-5 3z',
   'embedded-images': 'M3 4h15v13H3zM6 14l3-4 4 4 2-2 3 3M8 20h13V8',
@@ -78,7 +80,7 @@ export function ToolNavigation({ selected, onSelect, footer }: { selected: ToolI
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey) return
     const count = navigationTools.length
-    const index = navigationTools.findIndex((tool) => tool.id === selected)
+    const index = navigationTools.findIndex((tool) => tool.id === ((event.target as HTMLElement).closest('[role=tab]')?.id.replace('tab-', '') || selected))
     const next = event.key === 'ArrowDown' ? (index + 1) % count
       : event.key === 'ArrowUp' ? (index + count - 1) % count
         : event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : null

@@ -3,6 +3,7 @@
 import { FILE_KINDS, type FileKind } from './files'
 
 export const TOOLS = [
+  { id: 'home', label: 'Home', takes: null },
   { id: 'merge', label: 'Merge', takes: 'pdf' },
   { id: 'split', label: 'Split', takes: 'pdf' },
   { id: 'organize', label: 'Organize', takes: 'pdf' },

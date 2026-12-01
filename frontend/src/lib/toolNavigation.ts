@@ -1,6 +1,7 @@
 import type { ToolId } from './tools'
 
 export const TOOL_DETAILS: Record<ToolId, { title: string; description: string }> = {
+  home: { title: 'Your workspace', description: 'Find a tool, reopen a file or pick up where you left off.' },
   merge: { title: 'Merge PDFs', description: 'Combine documents in order or interleave front and back scans.' },
   split: { title: 'Split a PDF', description: 'Extract selected pages or separate a document into individual files.' },
   organize: { title: 'Organize pages', description: 'Reorder, rotate, crop, resize or add blank margins to pages.' },

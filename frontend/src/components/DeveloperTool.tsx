@@ -9,6 +9,7 @@ import {
   type DevTool,
   type FormValues,
 } from '../developer/types'
+import { deliverToPanel, type ToolRequest } from '../workspace/delivery'
 import { saveFile } from '../lib/api'
 import { Button, ErrorMessage, FIELD } from './ui'
 
@@ -306,13 +307,26 @@ const renderPanels = Object.fromEntries(
     (active: boolean) => <Component key={id} active={active} />,
   ]),
 )
-export function DeveloperTool({ active, library = 'developer' }: { active: boolean; library?: Library }) {
+export function DeveloperTool({
+  active,
+  library = 'developer',
+  requested,
+  onTool,
+}: {
+  active: boolean
+  library?: Library
+  requested?: ToolRequest
+  onTool?: (library: Library, slug: string) => void
+}) {
+  const content = useRef<HTMLDivElement>(null)
+  const [deliveryError, setDeliveryError] = useState('')
+  const delivered = useRef<number | undefined>(undefined)
   const [tools, setTools] = useState<DevTool[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [group, setGroup] = useState('')
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(requested?.slug ?? '')
   useEffect(() => {
     if (!active || tools !== null) return
     const request = new AbortController()
@@ -334,6 +348,28 @@ export function DeveloperTool({ active, library = 'developer' }: { active: boole
   )
   const tool = visible.find((t) => t.id === selected) ?? visible[0]
   const renderPanel = tool && renderPanels[tool.id]
+  useEffect(() => {
+    if (active && tool) onTool?.(library, tool.id)
+  }, [active, tool, library, onTool])
+  useEffect(() => {
+    if (
+      !active ||
+      !requested?.file ||
+      !content.current ||
+      tool?.id !== requested.slug ||
+      delivered.current === requested.sequence
+    )
+      return
+    const controller = new AbortController()
+    void deliverToPanel(content.current, requested.file, controller.signal)
+      .then(() => {
+        if (!controller.signal.aborted) delivered.current = requested.sequence
+      })
+      .catch((reason: Error) => {
+        if (!controller.signal.aborted) setDeliveryError(reason.message)
+      })
+    return () => controller.abort()
+  }, [tool?.id, requested, active])
   if (error)
     return (
       <>
@@ -397,11 +433,14 @@ export function DeveloperTool({ active, library = 'developer' }: { active: boole
             </select>
           </label>
           {tool.hint && <p className="text-sm text-zinc-600 dark:text-zinc-400">{tool.hint}</p>}
-          {renderPanel ? (
-            renderPanel(active)
-          ) : (
-            <ToolForm key={tool.id} tool={tool} active={active} library={library} />
-          )}
+          {deliveryError && <ErrorMessage>{deliveryError}</ErrorMessage>}
+          <div ref={content}>
+            {renderPanel ? (
+              renderPanel(active)
+            ) : (
+              <ToolForm key={tool.id} tool={tool} active={active} library={library} />
+            )}
+          </div>
         </>
       ) : (
         <p role="status">No matching tools.</p>

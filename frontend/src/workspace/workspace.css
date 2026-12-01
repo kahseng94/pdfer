@@ -1,0 +1,176 @@
+.workspace-actions,
+.desk-heading,
+.discovery-filters,
+.desk-drop,
+.storage-rows div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.workspace-actions {
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+.workspace-actions kbd {
+  color: var(--ui-muted);
+  font-size: 0.75rem;
+  margin-left: 0.7rem;
+}
+.desk-button,
+.tool-star {
+  border: 1px solid var(--ui-border);
+  border-radius: 0.45rem;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  padding: 0.45rem 0.85rem;
+}
+.tool-star {
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0.45rem;
+  flex: none;
+}
+.tool-star[aria-pressed='true'] {
+  color: var(--ui-accent-ink);
+}
+.desk-home {
+  display: grid;
+  gap: 1.5rem;
+}
+.desk-home h2,
+.tool-dialog h2,
+.desk-section > summary {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.desk-section > summary {
+  cursor: pointer;
+}
+.desk-drop {
+  padding: 1.25rem;
+  border: 1px dashed var(--ui-strong-border);
+  border-radius: 0.65rem;
+  background: var(--ui-surface);
+}
+.desk-drop p,
+.desk-section > p,
+.tool-dialog [role='status'] {
+  color: var(--ui-secondary);
+}
+.desk-section {
+  padding: 1rem 0;
+  border-top: 1px solid var(--ui-border);
+}
+.desk-section .desk-heading {
+  margin-bottom: 0.55rem;
+}
+.desk-heading > button,
+.desk-section > button,
+.storage-rows + button {
+  color: var(--ui-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.discovery-list,
+.desk-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 0.4rem 0.85rem;
+}
+.discovery-list li,
+.desk-files button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.tool-link,
+.desk-files button {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.3rem;
+  text-align: left;
+}
+.tool-link strong,
+.desk-files strong,
+.tool-link small,
+.desk-files small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.tool-link small,
+.desk-files small {
+  color: var(--ui-secondary);
+}
+.tool-link:hover,
+.desk-files button:hover,
+.desk-button:hover {
+  background: var(--ui-raised);
+}
+.discovery-list .tool-star {
+  border: 0;
+  background: transparent;
+}
+.desk-files button {
+  gap: 0.65rem;
+  width: 100%;
+  height: 100%;
+}
+.desk-files img,
+.file-type {
+  width: 2.8rem;
+  height: 2.4rem;
+  object-fit: contain;
+  flex: none;
+}
+.file-type {
+  display: grid;
+  place-items: center;
+  background: var(--ui-raised);
+  border-radius: 0.25rem;
+  font-size: 0.68rem;
+  color: var(--ui-secondary);
+}
+.storage-rows {
+  max-width: 30rem;
+}
+.storage-rows div {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.tool-dialog {
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  width: min(640px, calc(100vw - 24px));
+  max-height: 80dvh;
+  margin: 8dvh auto auto;
+  border: 1px solid var(--ui-strong-border);
+  border-radius: 0.65rem;
+  padding: 0;
+  box-shadow: 0 12px 45px #0002;
+}
+.tool-dialog::backdrop {
+  background: #10101880;
+}
+.tool-dialog-body {
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.8rem;
+}
+.tool-dialog .discovery-list {
+  grid-template-columns: 1fr;
+}
+.discovery-filters select {
+  margin-left: 0.25rem;
+}
+@media (max-width: 500px) {
+  .desk-drop,
+  .discovery-filters {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .workspace-actions {
+    justify-content: flex-start;
+  }
+}
