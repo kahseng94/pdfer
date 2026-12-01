@@ -502,7 +502,7 @@ export function Home({
                   <span>
                     <strong>{r.name}</strong>
                     <small>
-                      {sizes(r.size)} · {r.copyBytes ? 'Open saved copy' : 'Choose original'}
+                      {sizes(r.size)} · {r.retained ? 'Open saved copy' : 'Choose original'}
                     </small>
                   </span>
                 </button>

@@ -8,8 +8,9 @@ export type RecentFile = {
   tool: string
   thumbnail?: string
   copyBytes: number
+  retained: boolean
 }
-type Stored = RecentFile & { copy?: Blob }
+type Stored = Omit<RecentFile, 'retained'> & { copy?: Blob }
 const dbName = 'pdfer-recent-files'
 const maxCopy = 25 * 1024 * 1024
 const maxTotal = 100 * 1024 * 1024
@@ -49,7 +50,11 @@ export async function listRecent(): Promise<RecentFile[]> {
   return transaction('readonly', (s, done) => {
     const r = s.getAll()
     r.onsuccess = () =>
-      done((r.result as Stored[]).map(({ copy: _copy, ...meta }) => meta).sort((a, b) => b.opened - a.opened))
+      done(
+        (r.result as Stored[])
+          .map(({ copy, ...meta }) => ({ ...meta, retained: !!copy }))
+          .sort((a, b) => b.opened - a.opened),
+      )
   })
 }
 export function reopen(id: string): Promise<File | undefined> {
@@ -105,6 +110,11 @@ export async function remember(file: File, tool: string, retain: boolean) {
     const r = s.getAll()
     r.onsuccess = () => {
       if (generation !== epoch) return
+      const existing = r.result as Stored[]
+      if (existing.some((row) => row.id === id && row.opened > opened)) {
+        done()
+        return
+      }
       const next: Stored = {
         id,
         name: file.name,
@@ -117,9 +127,7 @@ export async function remember(file: File, tool: string, retain: boolean) {
         copyBytes: copy?.size ?? 0,
         copy,
       }
-      const all = [next, ...(r.result as Stored[]).filter((x) => x.id !== id)].sort(
-        (a, b) => b.opened - a.opened,
-      )
+      const all = [next, ...existing.filter((x) => x.id !== id)].sort((a, b) => b.opened - a.opened)
       let bytes = 0
       all.forEach((row, i) => {
         if (i >= limit) {

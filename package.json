@@ -7,6 +7,7 @@
   "private": true,
   "scripts": {
     "postinstall": "uv --directory backend sync",
+    "browser:build": "python3 browser/build.py",
     "dev": "concurrently -n api,web -c blue,magenta \"pnpm:dev:api\" \"pnpm:dev:web\"",
     "dev:api": "uv --directory backend run uvicorn pdfer.api:app --reload --host 127.0.0.1 --port 8000",
     "dev:web": "pnpm --filter pdfer-frontend dev",

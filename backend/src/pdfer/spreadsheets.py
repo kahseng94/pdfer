@@ -26,6 +26,7 @@ from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.formula import ArrayFormula
 
+from pdfer.cancellation import Cancelled
 from pdfer.core import PdfToolError
 from pdfer.number_formats import display, general as cell_text
 
@@ -54,10 +55,6 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?")
 _TIME = re.compile(r"\d{1,2}:\d{2}:\d{2}")
 _MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
-
-
-class Cancelled(Exception):
-    """The browser stopped waiting, so the conversion was abandoned."""
 
 
 def _never() -> bool:

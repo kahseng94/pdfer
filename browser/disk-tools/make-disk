@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+mkdir /tree
+tar -xpf - -C /tree
+size=$(du -sk /tree | cut -f1)
+truncate -s "$((size * 128 / 100 + 131072))K" /rootfs.ext4
+mkfs.ext4 -q -F -O ^metadata_csum_seed -m 0 -d /tree /rootfs.ext4
+qemu-img convert -c -O qcow2 /rootfs.ext4 /out/pdfer.qcow2

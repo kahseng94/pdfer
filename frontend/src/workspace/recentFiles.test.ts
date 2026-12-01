@@ -29,6 +29,7 @@ it('stores file metadata by default and can reopen an opted-in exact copy', asyn
   expect(await reopen(meta.id)).toBeUndefined()
   await remember(f, 'catalog:csv-studio', true)
   const [retained] = await listRecent()
+  expect(retained.retained).toBe(true)
   expect(retained.copyBytes).toBe(f.size)
   expect(await (await reopen(retained.id))?.text()).toBe('a,b\n1,2')
   await clearRecent(true)

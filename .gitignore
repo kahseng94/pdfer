@@ -15,3 +15,7 @@ desktop/build/
 desktop/resources/
 desktop/assets/
 release/
+
+# Generated standalone browser distribution and verified engine asset cache
+/frontend/dist-browser/
+/browser/.cache/

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
+from pdfer.cancellation import Cancelled
 from pdfer.catalog.routes import router as catalog_router
 from pdfer.developer.routes import router as developer_router
 
@@ -25,7 +26,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from pdfer import attachments, bookmarks, core, fonts, forms, imposition, inspection, metadata, ocr, office, photos, redactions, sanitize, signatures, spreadsheets
+from pdfer import attachments, bookmarks, core, fonts, forms, imposition, inspection, metadata, ocr, office, photos, redactions, sanitize, signatures
 
 # pdfplumber and pyHanko take a while to import; load them on first use so the app starts quickly.
 
@@ -534,7 +535,7 @@ async def _cancellable(request: Request, work, /, *args, **kwargs):
                 cancelled.set()
                 try:
                     await task
-                except spreadsheets.Cancelled:
+                except Cancelled:
                     pass
                 return None
             await asyncio.wait({task}, timeout=0.1)
@@ -563,6 +564,8 @@ async def find_tables(
 @app.post("/api/spreadsheets/sheets")
 def spreadsheet_sheets(file: UploadFile) -> Response:
     """The worksheets in an .xlsx or .xlsm workbook and the one it opens on."""
+    from pdfer import spreadsheets
+
     data = file.file.read(spreadsheets.MAX_WORKBOOK_BYTES + 1)
     return JSONResponse(spreadsheets.sheets(data, _upload_name(file, "workbook.xlsx")), headers={"Cache-Control": "no-store"})
 
@@ -577,6 +580,8 @@ async def spreadsheet_view(
 
     See `spreadsheets.view` for the shape. `delimiter` applies to CSV files only.
     """
+    from pdfer import spreadsheets
+
     data = await file.read(max(spreadsheets.MAX_WORKBOOK_BYTES, spreadsheets.MAX_CSV_BYTES) + 1)
     result = await _cancellable(request, spreadsheets.view, data, _upload_name(file, "file"), sheet, delimiter)
     if result is None:
@@ -597,6 +602,8 @@ async def excel_to_csv(
     is JSON with each sheet's `name`, `rows` and `columns`, and `uncalculated`:
     formulas saved without a result, which are empty in the CSV.
     """
+    from pdfer import spreadsheets
+
     data = await file.read(spreadsheets.MAX_WORKBOOK_BYTES + 1)
     name = _upload_name(file, "workbook.xlsx")
     result = await _cancellable(request, spreadsheets.to_csv, data, name, sheet, delimiter, bom)
@@ -623,6 +630,8 @@ def _csv_settings(raw: str):
 
 
 async def _csv_uploads(files: list[UploadFile]):
+    from pdfer import spreadsheets
+
     if len(files) > spreadsheets.MAX_CSV_FILES:
         raise core.PdfToolError(f"Choose at most {spreadsheets.MAX_CSV_FILES} CSV files at a time.")
     contents, total = [], 0
@@ -644,6 +653,8 @@ async def csv_excel_preview(
     column_types: Annotated[str, Form()] = "",
     start_columns: Annotated[str, Form()] = "",
 ) -> Response:
+    from pdfer import spreadsheets
+
     contents = await _csv_uploads(files)
     result = await _cancellable(request, spreadsheets.preview_xlsx, contents, delimiter, detect_types, header,
                                 _csv_settings(column_types), _csv_settings(start_columns))
@@ -666,6 +677,8 @@ async def csv_to_excel(
     `rows`, `columns`, the `delimiter` and text `encoding` used, and `removed`:
     control characters dropped because Excel cannot store them.
     """
+    from pdfer import spreadsheets
+
     contents = await _csv_uploads(files)
     result = await _cancellable(request, spreadsheets.to_xlsx, contents, delimiter, detect_types, header,
                                 column_types=_csv_settings(column_types))

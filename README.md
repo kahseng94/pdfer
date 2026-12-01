@@ -1603,3 +1603,22 @@ changes no pixels and keeps a JPEG, PNG or WebP returns the file as it is, or
 with its metadata rewritten in place, so the picture is never recompressed.
 
 Errors come back as HTTP 400 with `{"detail": "..."}`.
+
+## Standalone browser build
+
+The static distribution runs the document engine in a Web Worker on the visitor’s device. The catalog loads from static JSON, and native browser tools can run immediately. Operations that need Python, LibreOffice, FFmpeg or Tesseract start a Linux guest on demand. It has 1 GiB of guest RAM, a read-only system disk, two temporary binary transfer disks and no network adapter. Canceling an active engine job releases the guest. Saved signatures persist in IndexedDB.
+
+On a build machine with pnpm, Python 3.11+, uv and Docker, run the following commands from the repository root. The build uses the backend lockfile, the current checkout’s source code, and a pinned QEMU WebAssembly release with verified SHA-256 digests.
+
+```sh
+pnpm browser:build
+python3 browser/serve.py
+```
+
+Open [the local static preview](http://127.0.0.1:4173/). To self-host, serve the generated `frontend/dist-browser/` directory over HTTPS. Send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless` on all resources. Serve `.wasm` as `application/wasm` and JavaScript modules as `text/javascript`. The build includes a `_headers` file for hosts that support it.
+
+The reference build occupies about 655 MiB on the static host. The worker pages the compressed guest disk in 2 MiB chunks as tools access them and keeps up to 64 MiB of these chunks in memory. A service worker caches used program assets in browser storage, subject to the browser’s quota. Documents and results move between the page and the guest in memory. The first guest startup takes longer than later operations. Use a current 64-bit browser with WebAssembly threads and cross-origin isolation.
+
+The emulator, kernel, initramfs and BIOS assets come from the pinned [QEMU WebAssembly image build](https://github.com/ktock/qemu-wasm-demo-images/tree/b7c549b5e6f4c376f76483a03e983214421434ad/alpine-x86_64). The guest startup follows the [upstream Alpine boot configuration](https://github.com/ktock/qemu-wasm-demo/blob/0208c86ea45253c26c0ea6907f6db2dec89eb7b2/docs/alpine-x86_64-module.js). Build scripts and the guest’s Debian packages retain their respective upstream licenses.
+
+The end-to-end check exercises the built page in headless Chromium. With Playwright available to Node, run `node browser/smoke.cjs`. You can point `PDFER_PLAYWRIGHT_MODULE` at an installed Playwright package and `PDFER_CHROMIUM` at a Chromium executable. The check opens the static catalog, extracts a page from a two-page PDF, checks LibreOffice availability, converts a PNG into a PDF, checks a NumPy color calculation, and counts requests reaching the static HTTP server.

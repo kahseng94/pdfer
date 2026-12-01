@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useWorkspace } from './workspace/useWorkspace'
 import { Home, SearchDialog, Star } from './workspace/Workspace'
-import { preferences, record, type Entry, type Library } from './workspace/discovery'
+import { accepts, preferences, record, type Entry, type Library } from './workspace/discovery'
 import type { ToolRequest } from './workspace/delivery'
 import { remember } from './workspace/recentFiles'
 import './workspace/workspace.css'
@@ -57,13 +57,6 @@ import { CheckForUpdatesButton, DesktopUpdates } from './components/DesktopContr
 import { useDesktopUpdates } from './lib/useDesktopUpdates'
 
 const CompareTool = lazy(() => import('./components/CompareTool').then((module) => ({ default: module.CompareTool })))
-
-function privateInput(key: string, entry?: Entry) {
-  return (
-    entry?.group === 'Security' ||
-    /password|certificat|digital-sign|signature|jwt|private-key|redact/.test(key)
-  )
-}
 
 export default function App() {
   const [tool, setTool] = useState<ToolId>(() => loadTool(TOOL_IDS, 'home'))
@@ -132,6 +125,7 @@ export default function App() {
   function send(to: ToolId, file: File) {
     setDelivery((prev) => ({ to, file, id: (prev?.id ?? 0) + 1 }))
     select(to)
+    if (to!=='catalog' && to!=='developer') void remember(file,'native:'+to,model.prefs.retain).catch(()=>{})
     window.scrollTo({ top: 0 })
     // The button pressed is in the tab being hidden, so keyboard focus moves to the new tab.
     focusToolNavigation(to)
@@ -145,14 +139,16 @@ export default function App() {
       select(entry.screen)
     } else if (file) send(entry.screen, file)
     else select(entry.screen)
-    if (file && !privateInput(entry.key, entry))
+    if (file && entry.slug)
       void remember(file, entry.key, model.prefs.retain).catch(() => {})
     window.scrollTo({ top: 0 })
   }
 
   useEffect(() => {
-    if (tool === 'home' || !currentKey || privateInput(currentKey, activeEntry)) return
+    if (tool === 'home' || !currentKey || !activeEntry) return
+    const entry = activeEntry
     function opened(e: Event) {
+      if (e.type === 'change' && !e.isTrusted) return
       const files =
         e.type === 'change'
           ? (e.target as HTMLInputElement)?.files
@@ -160,7 +156,7 @@ export default function App() {
             ? (e as DragEvent).dataTransfer?.files
             : (e as ClipboardEvent).clipboardData?.files
       if (!files?.length) return
-      for (const file of Array.from(files))
+      for (const file of Array.from(files).filter(file=>accepts(file,entry)))
         void remember(file, currentKey, model.prefs.retain).catch(() => {})
     }
     for (const type of ['change', 'drop', 'paste']) window.addEventListener(type, opened, true)
