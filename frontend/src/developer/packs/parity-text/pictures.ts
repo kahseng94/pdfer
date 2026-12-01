@@ -13,7 +13,7 @@ export function localPictureKey(source: string) {
 
 type Pictures = { urls: Map<string, string>; failed: number }
 const empty = (): Pictures => ({ urls: new Map(), failed: 0 })
-/** Native windows retain their global request policy. Only this opt-in preview fetches remote raster pictures. */
+/** Native windows retain their global request policy. Only this opt-in preview fetches remote pictures. */
 export function useDesktopPictures(enabled: boolean, urls: string[]) {
   const api = window.pdferDesktop
   const signature = enabled && api?.markdownPicture

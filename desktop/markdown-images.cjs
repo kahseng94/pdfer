@@ -1,6 +1,6 @@
 /** Fetch an explicitly enabled Markdown picture without cookies, referrers or app credentials. */
 const MAX_BYTES = 16 * 1024 * 1024
-const RASTER = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon'])
+const IMAGE_TYPES = new Set(['image/svg+xml', 'image/vnd.microsoft.icon', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon'])
 
 async function markdownImage(source, signal) {
   let url = new URL(source)
@@ -8,7 +8,7 @@ async function markdownImage(source, signal) {
   for (let step = 0; step <= 5; step++) {
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
       throw new Error('Choose a web image address without embedded credentials.')
-    const response = await fetch(url, { redirect: 'manual', credentials: 'omit', referrerPolicy: 'no-referrer', signal: timeout, headers: { accept: [...RASTER].join(', ') } })
+    const response = await fetch(url, { redirect: 'manual', credentials: 'omit', referrerPolicy: 'no-referrer', signal: timeout, headers: { accept: [...IMAGE_TYPES].join(', ') } })
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       await response.body?.cancel()
       const next = response.headers.get('location')
@@ -17,7 +17,7 @@ async function markdownImage(source, signal) {
       continue
     }
     const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
-    if (!response.ok || !response.body || !RASTER.has(type)) {
+    if (!response.ok || !response.body || !IMAGE_TYPES.has(type)) {
       await response.body?.cancel()
       throw new Error('The image host did not return a supported picture.')
     }
