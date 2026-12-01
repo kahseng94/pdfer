@@ -14,6 +14,7 @@ from pdfer.catalog.packs.utilities.codes import gtin
 from pdfer.developer.model import FileInput
 
 EXPECTED = "add-days age-calculator amount-in-words area-converter average-calculator barcode-generator bmi-calculator bytes-converter cagr-calculator calorie-calculator compound-interest countdown-timer date-difference discount-calculator duration-calculator ean-barcode electricity-cost-calculator emi-calculator exponent-calculator factorial-calculator fraction-calculator fuel-cost-calculator gcd-lcm inflation-calculator length-converter loan-calculator logarithm-calculator modulo-calculator mortgage-calculator number-to-words pace-calculator percentage-calculator percentage-change pomodoro-timer prime-checker proportion-calculator qr-scanner quadratic-solver ratio-calculator relative-time resolution-calculator roman-numerals rule-of-72 savings-goal scientific-calculator simple-interest sip-calculator speed-converter split-bill stopwatch temperature-converter time-calculator timer tip-calculator unit-converter unit-price upc-barcode vat-calculator vcard-qr volume-converter week-number weight-converter weighted-average wifi-qr working-days".split()
+EXPECTED = sorted(EXPECTED + "aspect-ratio dpi-calculator qr-generator world-clock iso-8601-formatter random-number random-color random-name random-picker dice-roller".split())
 BY_ID = {tool.slug: tool for tool in utilities.TOOLS}
 
 
@@ -29,7 +30,7 @@ def rows(slug, **values):
 def test_registration():
     result = TestClient(app).get("/api/catalog/tools").json()
     assert sorted(t["id"] for t in result if t["group"] == "Utilities") == EXPECTED
-    assert len(BY_ID) == 65
+    assert len(BY_ID) == 75
 
 
 @pytest.mark.parametrize("slug", EXPECTED)
