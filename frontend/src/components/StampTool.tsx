@@ -18,6 +18,7 @@ import { CheckIcon } from './icons'
 import { PageThumbnail } from './PageThumbnail'
 import { ResultCard } from './ResultCard'
 import { Button, DropOverlay, ErrorMessage, FIELD } from './ui'
+import { BatesFields } from './BatesFields'
 
 type Preview = { file: File; doc: PDFDocumentProxy }
 
@@ -215,6 +216,7 @@ export function StampTool({ active = true }: { active?: boolean }) {
               </select></label>
               <NumericField label="Start number" value={numbers.start} min={1} max={1_000_000} onChange={(start) => setNumbers({ ...numbers, start })} />
             </div>
+            <BatesFields settings={numbers} onChange={setNumbers} />
             <StyleFields label="Number" value={numbers} onChange={(patch) => setNumbers({ ...numbers, ...patch })} />
             <p className="text-sm text-zinc-500">{numbers.mode === 'document' ? 'The start number belongs to the first document page; skipped pages still count.' : 'The start number belongs to the first selected page; skipped pages do not count.'}
               {!problem && selected.size > 0 && <> First selected page: {numberText(numbers, Math.min(...selected), 0, selected.size, total)}.</>}

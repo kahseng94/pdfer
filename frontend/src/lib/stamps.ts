@@ -9,10 +9,11 @@ export const STAMP_POSITIONS = [
 export type StampPosition = (typeof STAMP_POSITIONS)[number][0]
 export const NUMBER_FORMATS = [
   ['number', '1'], ['page', 'Page 1'], ['of-total', '1 of 10'], ['page-of-total', 'Page 1 of 10'],
+  ['bates', 'Bates numbering'],
 ] as const
 
 export type StampStyle = { position: StampPosition; size: number; margin: number; color: string; family: FontFamily }
-export type NumberSettings = StampStyle & { start: number; mode: 'document' | 'selected'; format: (typeof NUMBER_FORMATS)[number][0] }
+export type NumberSettings = StampStyle & { start: number; mode: 'document' | 'selected'; format: (typeof NUMBER_FORMATS)[number][0]; prefix?: string; digits?: number }
 export type WatermarkSettings = StampStyle & { text: string; opacity: number; rotation: number }
 /** `width` is a percentage of the page width; the height follows the picture. */
 export type ImageWatermarkSettings = { position: StampPosition; width: number; margin: number; opacity: number; rotation: number }
@@ -27,6 +28,7 @@ export const MAX_WATERMARK_IMAGE_BYTES = 20 * 1024 * 1024
 /** A description of the first selected page's number, using the same numbering rules as the PDF. */
 export function numberText(settings: NumberSettings, page: number, index: number, selected: number, total: number): string {
   const number = settings.start + (settings.mode === 'document' ? page - 1 : index)
+  if (settings.format === 'bates') return (settings.prefix ?? '') + String(number).padStart(Math.min(12, settings.digits ?? 6), '0')
   const last = settings.start + (settings.mode === 'document' ? total : selected) - 1
   const prefix = settings.format === 'page' || settings.format === 'page-of-total' ? 'Page ' : ''
   const suffix = settings.format === 'of-total' || settings.format === 'page-of-total' ? ` of ${last}` : ''
@@ -47,6 +49,11 @@ export function stampProblem(settings: StampSettings, total: number): string | n
     if (!within(style.margin, 0, 144)) return `${label} margin must be from 0 to 144 points.`
   }
   if (settings.numbers && (!Number.isInteger(settings.numbers.start) || !within(settings.numbers.start, 1, 1_000_000))) return 'Start numbering with a whole number from 1 to 1000000.'
+  if (settings.numbers?.format === 'bates') {
+    const { prefix = '', digits = 6 } = settings.numbers
+    if (!Number.isInteger(digits) || !within(digits, 1, 12)) return 'Use a whole Bates digit count from 1 to 12.'
+    if (Array.from(prefix).length > 64 || Array.from(prefix).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return 'Use a single-line Bates prefix of up to 64 characters.'
+  }
   if (settings.watermark) {
     const { text, opacity, rotation } = settings.watermark
     if (!text.trim()) return 'Enter some watermark text.'

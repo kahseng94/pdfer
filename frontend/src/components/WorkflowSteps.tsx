@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { MAX_WORKFLOW_STEPS, newWorkflowStep, STEP_LABELS, type WorkflowStep, type WorkflowStepType } from '../lib/workflowPresets'
 import { NUMBER_FORMATS, STAMP_POSITIONS, type StampStyle } from '../lib/stamps'
 import { FIELD } from './ui'
+import { BatesFields } from './BatesFields'
 
 export function WorkflowSteps({ steps, onChange }: { steps: WorkflowStep[]; onChange: (steps: WorkflowStep[]) => void }) {
   const [addType, setAddType] = useState<WorkflowStepType>('watermark')
@@ -55,6 +56,7 @@ function StepFields({ step, prefix, onChange }: { step: WorkflowStep; prefix: st
           <option value="document">Document page order</option><option value="selected">Selected pages in order</option>
         </select></label>
       </div>
+      <BatesFields settings={step.settings} onChange={(settings) => onChange({ ...step, settings })} />
       <p className="text-xs text-zinc-500">Numbering restarts for each PDF.</p>
     </>}
     <div className="grid gap-3 sm:grid-cols-2">

@@ -6,7 +6,7 @@ import { TOOLS } from './lib/tools'
 
 // Exercise app navigation without starting the individual tools' I/O.
 beforeAll(() => {
-  for (const name of ['CompressTool', 'EditTool', 'ImagesTool', 'OfficeTool', 'ExcelCsvTool', 'CsvExcelTool', 'SheetViewTool', 'MarkdownTool', 'MergeTool', 'OrganizeTool', 'ImposeTool', 'PdfImagesTool', 'TablesTool', 'PasswordTool', 'PdfPasswordDialog', 'PhotoTool', 'PhotoResizeTool', 'PhotoCropTool', 'PhotoRotateTool', 'PhotoConvertTool', 'PhotoAdjustTool', 'PhotoInfoTool', 'SplitTool', 'StampTool', 'SignatureTool', 'DigitalSignTool', 'TextTool', 'CompareTool', 'OcrTool', 'WorkflowTool', 'BookmarksTool', 'MetadataTool', 'AttachmentsTool', 'SanitizeTool', 'FormsTool', 'FormBuilderTool', 'RedactTool', 'ProjectsPanel']) {
+  for (const name of ['CompressTool', 'EditTool', 'ImagesTool', 'OfficeTool', 'ExcelCsvTool', 'CsvExcelTool', 'SheetViewTool', 'MarkdownTool', 'MergeTool', 'OrganizeTool', 'ImposeTool', 'PdfImagesTool', 'TablesTool', 'PasswordTool', 'PdfPasswordDialog', 'PhotoTool', 'PhotoResizeTool', 'PhotoCropTool', 'PhotoRotateTool', 'PhotoConvertTool', 'PhotoAdjustTool', 'PhotoInfoTool', 'SplitTool', 'StampTool', 'SignatureTool', 'DigitalSignTool', 'TextTool', 'InspectionTool', 'PresentationTool', 'HtmlPrintTool', 'CompareTool', 'OcrTool', 'WorkflowTool', 'BookmarksTool', 'MetadataTool', 'AttachmentsTool', 'SanitizeTool', 'FormsTool', 'FormBuilderTool', 'RedactTool', 'ProjectsPanel']) {
     vi.doMock(`./components/${name}`, () => ({ [name]: ({ active }: { active?: boolean }) => <span data-active={active}>{name}</span> }))
   }
 })
@@ -74,7 +74,7 @@ it('supports keyboard tabs and the compact picker without losing the selected to
     const picker = container.querySelector<HTMLSelectElement>('#tool-picker')!
     expect(picker.value).toBe('merge')
     const converters = picker.querySelector('optgroup[label="Convert to PDF"]')!
-    expect([...converters.querySelectorAll('option')].map((option) => option.value)).toEqual(['word', 'excel', 'powerpoint', 'png', 'jpg', 'images'])
+    expect([...converters.querySelectorAll('option')].map((option) => option.value)).toEqual(['word', 'excel', 'powerpoint', 'html-pdf', 'png', 'jpg', 'images'])
     const photos = picker.querySelector('optgroup[label="Photos"]')!
     expect([...photos.querySelectorAll('option')].map((option) => option.value)).toEqual(['photo-resize', 'photo-crop', 'photo-rotate', 'photo-convert', 'photo-adjust', 'photo-info', 'photo'])
     const tabs = [...container.querySelectorAll('[role="tab"]')]

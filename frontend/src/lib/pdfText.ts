@@ -144,8 +144,43 @@ export function exportText(pages: readonly PageText[], selected: readonly number
   }).join('\n\n') + '\n'
 }
 
-export function textFile(name: string, text: string): File {
+function textStem(name: string): string {
   // oxlint-disable-next-line no-control-regex -- A source filename must not turn into a path.
   const stem = name.replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, '_').trim().replace(/^\.+|\.+$/g, '') || 'document'
-  return new File([text], `${stem}.txt`, { type: 'text/plain;charset=utf-8' })
+  return stem
+}
+
+export function textFile(name: string, text: string): File {
+  return new File([text], `${textStem(name)}.txt`, { type: 'text/plain;charset=utf-8' })
+}
+
+function escapeHtml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+/** Export document text as inert paragraphs, retaining selected page boundaries. */
+export function htmlFile(name: string, pages: readonly PageText[], selected: readonly number[], headings: boolean): File {
+  const stem = textStem(name)
+  const sections = selected.map((number) => {
+    const paragraphs = pages[number - 1].text.split(/\n\s*\n/).map((p) => '<p dir="auto">' + escapeHtml(p).replaceAll('\n', '<br>\n') + '</p>')
+    const heading = headings ? `<h2>Page ${number}</h2>` : ''
+    return `<section aria-label="Page ${number}">${heading}\n${paragraphs.join('\n')}\n</section>`
+  })
+  const html = `<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(stem)}</title><style>body{max-width:70ch;margin:2em auto;padding:0 1em}p{white-space:pre-wrap}@media print{section+section{break-before:page}}</style></head><body>\n${sections.join('\n')}\n</body></html>`
+  return new File([html], stem + '.html', { type: 'text/html;charset=utf-8' })
+}
+
+export function textStatistics(pages: readonly PageText[]) {
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null
+  return pages.map(({ page, text }) => {
+    let words = 0
+    if (segmenter) {
+      for (const segment of segmenter.segment(text)) if (segment.isWordLike) words++
+    } else {
+      words = text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.length ?? 0
+    }
+    let characters = 0
+    for (let i = 0; i < text.length; characters++) i += text.codePointAt(i)! > 0xffff ? 2 : 1
+    return { page, words, characters, seconds: words * 60 / 200 }
+  })
 }

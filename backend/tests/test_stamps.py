@@ -27,6 +27,15 @@ def encoded(text):
     return fonts.fonts()["DejaVuSans.ttf"].encode(text)
 
 
+def test_bates_prefix_padding_and_selected_page_sequence():
+    spec = settings("1,3", numbers={**NUMBERS, "start": 99, "mode": "selected", "format": "bates", "digits": 4, "prefix": "CASE-"})
+    output = core.stamp(make_pdf([612] * 3), spec)
+    with pikepdf.open(BytesIO(output)) as pdf:
+        assert text_runs(pdf, 0) == [encoded("CASE-0099")]
+        assert not text_runs(pdf, 1)
+        assert text_runs(pdf, 2) == [encoded("CASE-0100")]
+
+
 def test_selection_is_deduplicated_sorted_and_numbers_use_document_pages():
     source = make_pdf([612] * 4)
     output = core.stamp(source, settings("3, 1, 3-4"))

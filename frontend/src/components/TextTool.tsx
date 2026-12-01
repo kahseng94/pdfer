@@ -11,6 +11,7 @@ import { useWindowDrop } from '../lib/windowDrop'
 import { Dropzone } from './Dropzone'
 import { TextPage } from './TextPage'
 import { Button, DropOverlay, ErrorMessage, FIELD } from './ui'
+import { htmlFile, textStatistics } from '../lib/pdfText'
 
 const SEARCH_DEFAULTS: SearchOptions = { matchCase: false, wholeWord: false }
 const RESULT_WINDOW = 40
@@ -238,6 +239,7 @@ export function TextTool({ active = true }: { active?: boolean }) {
       </div>}
 
       <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <WordCounts pages={pages} />
         <h2 className="font-medium">Copy or export text</h2>
         <label className="block space-y-1 text-sm">Pages to export<select aria-label="Pages to export" value={scope} onChange={(e) => setScope(e.target.value as TextScope)} className={`${FIELD} block w-full py-2`}>
           <option value="all">All pages</option><option value="page">Current page ({pageNumber})</option><option value="ranges">Page ranges</option>
@@ -251,11 +253,29 @@ export function TextTool({ active = true }: { active?: boolean }) {
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={() => void copy()} disabled={!output.hasText || !!output.error} className="flex-1 rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium disabled:text-zinc-400 dark:border-zinc-700">Copy text</button>
           <Button onClick={() => saveFile(textFile(file.name, output.text))} disabled={!output.hasText || !!output.error} className="flex-1">Download TXT</Button>
+          <Button onClick={() => saveFile(htmlFile(file.name, pages, textPages(scope, exportPage, spec, pages.length), headings))} disabled={!output.hasText || !!output.error} className="flex-1">Download HTML</Button>
         </div>
         {copyResult.value && <p role="status" className={`text-sm ${copyResult.value.success ? 'text-zinc-500' : 'text-amber-700 dark:text-amber-400'}`}>{copyResult.value.message}</p>}
       </div>
     </>}
   </div>
+}
+
+function WordCounts({ pages }: { pages: PageText[] }) {
+  const [open, setOpen] = useState(false)
+  const counts = useMemo(() => open ? textStatistics(pages) : [], [open, pages])
+  const words = counts.reduce((sum, p) => sum + p.words, 0)
+  const characters = counts.reduce((sum, p) => sum + p.characters, 0)
+  return <details onToggle={(e) => setOpen(e.currentTarget.open)} className="text-sm">
+    <summary className="cursor-pointer font-medium">Word count and reading time</summary>
+    {open && <div className="space-y-2 py-2">
+      <p>{words.toLocaleString()} words · {characters.toLocaleString()} characters · {Math.ceil(words / 200)} min at 200 words per minute</p>
+      <div className="max-h-64 overflow-auto"><table aria-label="Per-page text counts" className="w-full text-left">
+        <thead><tr><th>Page</th><th>Words</th><th>Characters</th><th>Reading time</th></tr></thead>
+        <tbody>{counts.map((p) => <tr key={p.page}><td>{p.page}</td><td>{p.words.toLocaleString()}</td><td>{p.characters.toLocaleString()}</td><td>{Math.ceil(p.seconds)} sec</td></tr>)}</tbody>
+      </table></div>
+    </div>}
+  </details>
 }
 
 function Snippet({ text, match }: { text: string; match: TextMatch }) {

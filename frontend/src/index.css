@@ -339,6 +339,12 @@ button:not(:disabled), summary { cursor: pointer; }
 
 /* Only the Markdown print copy is printed, in dark text on white whatever the app's theme. */
 .markdown-print-copy { display: none; }
+.html-print-copy { display: none; }
+@media print {
+  html.printing-html body > :not(.html-print-copy) { display: none !important; }
+  html.printing-html body { background: white; }
+  html.printing-html .html-print-copy { display: block; color-scheme: light; }
+}
 @media print {
   html.printing-markdown {
     color-scheme: light;

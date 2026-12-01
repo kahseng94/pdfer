@@ -98,6 +98,13 @@ export function normalizeWorkflowSteps(input: unknown): WorkflowStep[] {
         mode: choice(settings.mode, ['document', 'selected'], 'numbering mode'),
       }
       if (!Number.isInteger(numbers.start)) throw new Error('Starting number must be a whole number.')
+      if (numbers.format === 'bates') {
+        if (settings.prefix !== undefined && typeof settings.prefix !== 'string') throw new Error('Enter a text Bates prefix.')
+        numbers.prefix = typeof settings.prefix === 'string' ? settings.prefix : ''
+        numbers.digits = number(settings.digits ?? 6, 'Minimum digits', 1, 12)
+        const problem = stampProblem({ pages: '1', numbers, watermark: null }, 1)
+        if (problem) throw new Error(problem)
+      }
       return { id, type, pages, settings: numbers }
     } catch (error) {
       throw new Error(`Step ${index + 1}: ${(error as Error).message}`)

@@ -86,10 +86,11 @@ async function launch(options = {}) {
   }
   autoUpdater.on('error', () => { if (installRequested && quitting) reportInstallFailure() })
   protocol.handle('pdfer', createHandler(options.frontendRoot || (app.isPackaged ? path.join(resources, 'frontend') : path.join(root, 'frontend/dist')), backend))
+  const appPermissions = new Set(['clipboard-sanitized-write', 'fullscreen'])
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
-    callback(permission === 'clipboard-sanitized-write' && isAppURL(contents.getURL()))
+    callback(appPermissions.has(permission) && isAppURL(contents.getURL()))
   })
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) => permission === 'clipboard-sanitized-write' && isAppURL(origin))
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) => appPermissions.has(permission) && isAppURL(origin))
   // Only the packaged UI and its local data can be requested by the renderer.
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: !(isAppURL(details.url) || details.url.startsWith('blob:pdfer://app/') || details.url.startsWith('data:')) })

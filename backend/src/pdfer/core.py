@@ -10,7 +10,7 @@ import re
 import secrets
 import zlib
 from collections.abc import Callable, Sequence
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass, replace
 from io import BytesIO
 from typing import Literal
@@ -107,10 +107,12 @@ def page_count(data: bytes, name: str = "file", password: str = "") -> int:
         return len(pdf.pages)
 
 
-def merge(files: Sequence[tuple[str, bytes]], passwords: Sequence[str] | None = None) -> bytes:
+def merge(files: Sequence[tuple[str, bytes]], passwords: Sequence[str] | None = None, *, interleave: bool = False, reverse_backs: bool = False) -> bytes:
     """Concatenate PDFs, retaining the first protected input's opening password."""
     if len(files) < 2:
         raise PdfToolError("Choose at least two PDFs to merge.")
+    if interleave and len(files) != 2:
+        raise PdfToolError("Choose one PDF of fronts and one PDF of backs.")
 
     passwords = [""] * len(files) if passwords is None else passwords
     if len(passwords) != len(files) or any(not isinstance(p, str) for p in passwords):
@@ -119,8 +121,16 @@ def merge(files: Sequence[tuple[str, bytes]], passwords: Sequence[str] | None = 
         sources = [stack.enter_context(_open(data, name, password)) for (name, data), password in zip(files, passwords)]
         output_password = next((password for src, password in zip(sources, passwords) if src.is_encrypted and password), "")
         with pikepdf.new() as merged:
-            for src in sources:
-                merged.pages.extend(src.pages)
+            if interleave:
+                fronts, backs = (src.pages for src in sources)
+                for i in range(max(len(fronts), len(backs))):
+                    if i < len(fronts):
+                        merged.pages.append(fronts[i])
+                    if i < len(backs):
+                        merged.pages.append(backs[len(backs) - 1 - i if reverse_backs else i])
+            else:
+                for src in sources:
+                    merged.pages.extend(src.pages)
             return _save(merged, output_password)
 
 
@@ -140,6 +150,20 @@ def unlock(data: bytes, name: str = "file", password: str = "") -> bytes:
     """Save an unencrypted copy after successfully opening the source PDF."""
     with _open(data, name, password) as pdf:
         return _save(pdf)
+
+
+def restrict_permissions(data: bytes, owner: str, *, printing: bool, copying: bool, editing: bool, name: str, password: str) -> bytes:
+    """An empty user password opens the document with the selected reader permissions."""
+    if not owner or "\0" in owner or len(owner.encode("utf-8")) > 127:
+        raise PdfToolError("Enter a permissions password of 1 to 127 UTF-8 bytes without null characters.")
+    allow = pikepdf.Permissions(
+        print_lowres=printing, print_highres=printing, extract=copying, accessibility=True,
+        modify_annotation=editing, modify_form=editing, modify_other=editing, modify_assembly=editing,
+    )
+    with _open(data, name, password) as pdf:
+        out = BytesIO()
+        pdf.save(out, encryption=pikepdf.Encryption(owner=owner, user="", allow=allow, R=6))
+        return out.getvalue()
 
 
 _RANGE_PART = re.compile(r"^(\d+)?\s*(-)?\s*(\d+)?$")
@@ -240,6 +264,7 @@ class PageLayout:
     pages: frozenset[int]
     crop: tuple[float, float, float, float]
     resize: tuple[float, float] | None
+    padding: tuple[float, float, float, float] | None = None
 
 
 def parse_page_layout(spec: str, total: int) -> PageLayout | None:
@@ -266,15 +291,19 @@ def parse_page_layout(spec: str, total: int) -> PageLayout | None:
 
     crop = value.get("crop")
     resize = value.get("resize")
-    if crop is None and resize is None:
-        raise PdfToolError("Enable cropping or resizing.")
+    padding = value.get("padding")
+    if crop is None and resize is None and padding is None:
+        raise PdfToolError("Enable cropping, resizing or added margins.")
+    if padding is not None and not isinstance(padding, dict):
+        raise PdfToolError("Added margins must be an object.")
     if crop is not None and not isinstance(crop, dict):
         raise PdfToolError("Crop margins must be an object.")
     if resize is not None and not isinstance(resize, dict):
         raise PdfToolError("Page size must be an object.")
     margins = tuple(dimension(crop, edge, 0) for edge in ("top", "right", "bottom", "left")) if crop is not None else (0., 0., 0., 0.)
     size = (dimension(resize, "width", 1), dimension(resize, "height", 1)) if resize is not None else None
-    return PageLayout(frozenset(pages), margins, size)
+    added = tuple(dimension(padding, edge, 0) for edge in ("top", "right", "bottom", "left")) if padding is not None else None
+    return PageLayout(frozenset(pages), margins, size, added)
 
 
 def organize(data: bytes, ops: Sequence[PageOp], name: str = "file", password: str = "", *, layout: PageLayout | None = None) -> bytes:
@@ -293,16 +322,80 @@ def organize(data: bytes, ops: Sequence[PageOp], name: str = "file", password: s
             if rotation not in ROTATIONS:
                 raise PdfToolError(f"{rotation} isn't a rotation of 0, 90, 180 or 270.")
 
-        with pikepdf.new() as out:
+        keep_document = (layout is not None and layout.padding is not None and len(ops) == total
+                         and all(page == position for position, (page, _) in enumerate(ops, 1)))
+        with (nullcontext(src) if keep_document else pikepdf.new()) as out:
             # Copy every page before rotating any: pikepdf clones a page that is
             # added a second time from its earlier copy, rotation included.
-            out.add_pages_from(src, pages=[page - 1 for page, _ in ops])
+            if not keep_document:
+                out.add_pages_from(src, pages=[page - 1 for page, _ in ops])
             for position, (new_page, (_, rotation)) in enumerate(zip(out.pages, ops, strict=True), 1):
                 if rotation:
                     new_page.rotate(rotation, relative=True)
                 if layout is not None and position in layout.pages:
-                    _layout_page(out, new_page, layout, position)
+                    if any(layout.crop) or layout.resize is not None:
+                        _layout_page(out, new_page, layout, position)
+                    if layout.padding and any(layout.padding):
+                        _add_margins(out, new_page, layout.padding)
+            if keep_document:
+                buf = BytesIO()
+                out.save(buf, encryption=out.is_encrypted)
+                return buf.getvalue()
             return _save(out, password if src.is_encrypted else "")
+
+
+def _add_margins(pdf: pikepdf.Pdf, page: pikepdf.Page, margins: tuple[float, float, float, float]) -> None:
+    frame, width, height = _display_frame(page)
+    matrix = pikepdf.Matrix(*frame)
+    unit = _region_unit(page)
+    top, right, bottom, left = (distance / unit for distance in margins)
+    visible = matrix.transform(pikepdf.Rectangle(0, 0, width, height))
+    expanded = matrix.transform(pikepdf.Rectangle(-left, -bottom, width + right, height + top))
+    # Enlarging a crop box alone can reveal previously cropped drawing commands.
+    clip = pikepdf.unparse_content_stream([
+        _op("q"), _op("re", visible.llx, visible.lly, visible.width, visible.height, precision=8), _op("W"), _op("n"),
+    ])
+    page.contents_add(clip + b"\n", prepend=True)
+    page.contents_add(b"\nQ\n")
+    for annotation in page.get("/Annots", []):
+        if not isinstance(annotation, pikepdf.Dictionary):
+            continue
+        rect = _box(annotation.get("/Rect"))
+        if not rect:
+            continue
+        clipped = (max(rect[0], visible.llx), max(rect[1], visible.lly), min(rect[2], visible.urx), min(rect[3], visible.ury))
+        if clipped[2] <= clipped[0] or clipped[3] <= clipped[1]:
+            annotation.F = int(annotation.get("/F", 0)) | 2
+        elif clipped != rect:
+            appearance = annotation.get_dict("/AP")
+            if appearance is not None:
+                annotation.AP = _clip_appearances(pdf, appearance, rect, clipped)
+            annotation.Rect = list(clipped)
+    page.MediaBox = page.CropBox = [expanded.llx, expanded.lly, expanded.urx, expanded.ury]
+
+
+def _clip_appearances(pdf, appearances, rect, clipped):
+    """Keep the old appearance-to-page transform when a cropped annotation gets a smaller Rect."""
+    def wrap(form):
+        if not isinstance(form, pikepdf.Stream) or not _box(form.get("/BBox")):
+            return form
+        matrix = pikepdf.Matrix(*form.get("/Matrix", [1, 0, 0, 1, 0, 0]))
+        box = matrix.transform(pikepdf.Rectangle(form.BBox))
+        if box.width <= 0 or box.height <= 0:
+            return form
+        sx, sy = (rect[2] - rect[0]) / box.width, (rect[3] - rect[1]) / box.height
+        fit = pikepdf.Matrix(sx, 0, 0, sy, rect[0] - sx * box.llx, rect[1] - sy * box.lly)
+        return pdf.make_stream(b"q " + fit.encode() + b" cm /Original Do Q", Type=pikepdf.Name.XObject,
+                               Subtype=pikepdf.Name.Form, BBox=list(clipped),
+                               Resources=pikepdf.Dictionary(XObject=pikepdf.Dictionary(Original=form)))
+
+    result = pikepdf.Dictionary()
+    for key, item in appearances.items():
+        if isinstance(item, pikepdf.Dictionary):
+            result[key] = pikepdf.Dictionary({state: wrap(form) for state, form in item.items()})
+        else:
+            result[key] = wrap(item)
+    return result
 
 
 def _layout_page(pdf: pikepdf.Pdf, page: pikepdf.Page, layout: PageLayout, position: int) -> None:
@@ -1271,7 +1364,9 @@ class StampStyle:
 class PageNumbers(StampStyle):
     start: int
     mode: Literal["document", "selected"]
-    format: Literal["number", "page", "of-total", "page-of-total"]
+    format: Literal["number", "page", "of-total", "page-of-total", "bates"]
+    prefix: str = ""
+    digits: int = 6
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1327,10 +1422,15 @@ def parse_stamps(spec: str, total: int) -> StampOptions:
         start = f.num("start", 1, 1_000_000)
         if not start.is_integer():
             raise PdfToolError("The starting page number must be a whole number.")
+        fmt = f.choice("format", ("number", "page", "of-total", "page-of-total", "bates"))
+        prefix = f.text("prefix", 64) if fmt == "bates" and "prefix" in f.item else ""
+        digits = f.num("digits", 1, 12) if fmt == "bates" and "digits" in f.item else 6.0
+        if not digits.is_integer() or any(ord(c) < 32 or ord(c) == 127 for c in prefix):
+            raise PdfToolError("Use a single-line Bates prefix and a whole digit count from 1 to 12.")
         numbers = PageNumbers(
             **style(f, NUMBER_POSITIONS, 72), start=int(start),
             mode=f.choice("mode", ("document", "selected")),
-            format=f.choice("format", ("number", "page", "of-total", "page-of-total")),
+            format=fmt, prefix=prefix, digits=int(digits),
         )
     watermark = None
     if fields.item.get("watermark") is not None:
@@ -1378,6 +1478,8 @@ def watermark_image_aspect(data: bytes, name: str = "image") -> float:
 def page_number_text(style: PageNumbers, page: int, index: int, selected: int, total: int) -> str:
     """index is zero-based in the sorted selection; total is the document length."""
     number = style.start + (page - 1 if style.mode == "document" else index)
+    if style.format == "bates":
+        return f"{style.prefix}{number:0{style.digits}d}"
     last = style.start + (total if style.mode == "document" else selected) - 1
     prefix = "Page " if style.format in ("page", "page-of-total") else ""
     suffix = f" of {last}" if style.format in ("of-total", "page-of-total") else ""

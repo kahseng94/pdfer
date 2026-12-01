@@ -15,6 +15,7 @@ import { parseSummary, type CsvDelimiter, type CsvSummary, type WorkbookSheets, 
 import { parsePhotoResults, type PhotoEdit, type PhotoInfo, type PhotoResult } from './photoEdits'
 import type { TableMode, TableScan } from './pdfTables'
 import type { ImposeSettings } from './imposition'
+import type { PdfInspection, PdfPermissions } from './inspection'
 import type { CertificateInfo, NewCertificate, SignatureChecks, SignSettings } from './certsign'
 import { parseSanitizeReport, type AttachmentList, type NewAttachment, type SanitizeCategory, type SanitizeReport, type SanitizeScan } from './hiddenData'
 
@@ -135,12 +136,16 @@ export function assembleOcr(file: File, layers: readonly File[], pages: readonly
   return post('/api/ocr/assemble', body, 'searchable.pdf', pdfPassword(file), signal)
 }
 
-export function mergePdfs(files: File[]): Promise<File> {
+export function mergePdfs(files: File[], interleave = false, reverseBacks = false): Promise<File> {
   const body = new FormData()
   for (const f of files) body.append('files', f)
   const passwords = files.map(pdfPassword)
   const outputPassword = passwords.find(Boolean) ?? ''
   if (outputPassword) body.append('passwords', JSON.stringify(passwords))
+  if (interleave) {
+    body.append('interleave', 'true')
+    body.append('reverse_backs', String(reverseBacks))
+  }
   return post('/api/merge', body, 'merged.pdf', outputPassword)
 }
 
@@ -159,6 +164,21 @@ export function protectPdf(file: File, newPassword: string, signal?: AbortSignal
 
 export function unlockPdf(file: File): Promise<File> {
   return post('/api/unlock', pdfBody(file), 'unlocked.pdf')
+}
+
+export function setPdfPermissions(file: File, ownerPassword: string, permissions: PdfPermissions): Promise<File> {
+  const body = pdfBody(file)
+  body.append('owner_password', ownerPassword)
+  for (const [key, allowed] of Object.entries(permissions)) body.append(key, String(allowed))
+  return post('/api/permissions', body, 'restricted.pdf')
+}
+
+export const inspectDocument = (file: File, signal?: AbortSignal) => inspectPdf<PdfInspection>('/api/inspect', file, signal)
+
+export function extractEmbeddedImages(file: File, image: string, signal?: AbortSignal): Promise<File> {
+  const body = pdfBody(file)
+  body.append('image', image)
+  return post('/api/embedded-images', body, image ? 'image.png' : 'images.zip', '', signal)
 }
 
 /** Generate the exact PDF shown in the stamp preview and later downloaded. An image watermark needs `image`. */

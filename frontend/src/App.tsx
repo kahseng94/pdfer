@@ -33,6 +33,9 @@ import { StampTool } from './components/StampTool'
 import { SignatureTool } from './components/SignatureTool'
 import { DigitalSignTool } from './components/DigitalSignTool'
 import { TextTool } from './components/TextTool'
+import { InspectionTool } from './components/InspectionTool'
+import { PresentationTool } from './components/PresentationTool'
+import { HtmlPrintTool } from './components/HtmlPrintTool'
 import { OcrTool } from './components/OcrTool'
 import { WorkflowTool } from './components/WorkflowTool'
 import { BookmarksTool } from './components/BookmarksTool'
@@ -92,6 +95,15 @@ export default function App() {
             </header>
 
             {/* All tools stay mounted so switching tabs keeps your files. */}
+            {(['inspect', 'embedded-images'] as const).map((id) => <section key={id} id={`panel-${id}`} role="tabpanel" aria-labelledby={`tab-${id}`} hidden={tool !== id}>
+              <InspectionTool tool={id} active={tool === id} />
+            </section>)}
+            <section id="panel-present" role="tabpanel" aria-labelledby="tab-present" hidden={tool !== 'present'}>
+              <PresentationTool active={tool === 'present'} />
+            </section>
+            <section id="panel-html-pdf" role="tabpanel" aria-labelledby="tab-html-pdf" hidden={tool !== 'html-pdf'}>
+              <HtmlPrintTool active={tool === 'html-pdf'} />
+            </section>
             <section id="panel-merge" role="tabpanel" aria-labelledby="tab-merge" hidden={tool !== 'merge'}>
               <MergeTool active={tool === 'merge'} />
             </section>

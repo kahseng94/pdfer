@@ -7,17 +7,20 @@ export type OrganizeItem = PageOp & { id: string }
 export type OrganizeSettings = {
   cropEnabled: boolean
   resizeEnabled: boolean
+  paddingEnabled: boolean
+  padding: CropMargins
   crop: CropMargins
   paper: 'a4' | 'letter' | 'custom'
   orientation: 'portrait' | 'landscape'
   width: number
   height: number
 }
-export type PageLayout = { pages: number[]; crop: CropMargins | null; resize: PageSize | null }
+export type PageLayout = { pages: number[]; crop: CropMargins | null; resize: PageSize | null; padding?: CropMargins }
 
 export const EMPTY_CROP: CropMargins = { top: 0, right: 0, bottom: 0, left: 0 }
 export const DEFAULT_ORGANIZE: OrganizeSettings = {
   cropEnabled: false, resizeEnabled: false, crop: EMPTY_CROP,
+  paddingEnabled: false, padding: { top: 10, right: 10, bottom: 10, left: 10 },
   paper: 'a4', orientation: 'portrait', width: 210, height: 297,
 }
 
@@ -34,17 +37,19 @@ export function targetSize(settings: OrganizeSettings): PageSize {
 
 /** Selection follows card IDs across reorders, but the API uses output positions. */
 export function pageLayout(items: readonly OrganizeItem[], selected: ReadonlySet<string>, settings: OrganizeSettings): PageLayout | undefined {
-  if (!settings.cropEnabled && !settings.resizeEnabled) return undefined
+  if (!settings.cropEnabled && !settings.resizeEnabled && !settings.paddingEnabled) return undefined
   return {
     pages: items.flatMap((item, index) => selected.has(item.id) ? [index + 1] : []),
     crop: settings.cropEnabled ? settings.crop : null,
     resize: settings.resizeEnabled ? targetSize(settings) : null,
+    ...(settings.paddingEnabled ? { padding: settings.padding } : {}),
   }
 }
 
 export function layoutProblem(items: readonly OrganizeItem[], sizes: readonly PageSize[], layout: PageLayout | undefined): string | null {
   if (!layout) return null
   if (!layout.pages.length) return 'Select at least one page to crop or resize.'
+  if (layout.padding && Object.values(layout.padding).some((n) => !Number.isFinite(n) || n < 0 || n > 5080)) return 'Added margins must be between 0 and 5080 mm.'
   if (layout.resize && Object.values(layout.resize).some((n) => !Number.isFinite(n) || n < 1 || n > 5080)) {
     return 'Page width and height must be between 1 and 5080 mm.'
   }

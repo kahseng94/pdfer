@@ -7,6 +7,7 @@ pool. OCR and compression watch disconnects to cancel their local work.
 import argparse
 import asyncio
 import json
+import mimetypes
 import threading
 import webbrowser
 import zipfile
@@ -23,7 +24,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from pdfer import attachments, bookmarks, core, fonts, forms, imposition, metadata, ocr, office, photos, redactions, sanitize, signatures, spreadsheets
+from pdfer import attachments, bookmarks, core, fonts, forms, imposition, inspection, metadata, ocr, office, photos, redactions, sanitize, signatures, spreadsheets
 
 # pdfplumber and pyHanko take a while to import; load them on first use so the app starts quickly.
 
@@ -309,7 +310,8 @@ def _zip(entries: list[tuple[str, bytes]]) -> bytes:
 
 
 @app.post("/api/merge")
-def merge(files: Annotated[list[UploadFile], File()], passwords: Annotated[str, Form()] = "") -> Response:
+def merge(files: Annotated[list[UploadFile], File()], passwords: Annotated[str, Form()] = "",
+          interleave: Annotated[bool, Form()] = False, reverse_backs: Annotated[bool, Form()] = False) -> Response:
     contents = [(f.filename or f"File {i + 1}", f.file.read()) for i, f in enumerate(files)]
     parsed = None
     if passwords:
@@ -319,7 +321,28 @@ def merge(files: Annotated[list[UploadFile], File()], passwords: Annotated[str, 
             raise core.PdfToolError("Passwords must be a JSON list with one password per file.") from None
         if not isinstance(parsed, list):
             raise core.PdfToolError("Passwords must be a JSON list with one password per file.")
-    return _download(core.merge(contents, parsed), "merged.pdf", "application/pdf")
+    output = core.merge(contents, parsed, interleave=interleave, reverse_backs=reverse_backs)
+    return _download(output, "interleaved.pdf" if interleave else "merged.pdf", "application/pdf")
+
+
+@app.post("/api/inspect")
+def inspect_pdf(file: UploadFile, password: Annotated[str, Form()] = "") -> Response:
+    report = inspection.inspect(file.file.read(), file.filename or "document.pdf", password)
+    return JSONResponse(report, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/embedded-images")
+def extract_images(file: UploadFile, password: Annotated[str, Form()] = "", image: Annotated[str, Form()] = "") -> Response:
+    name, data = inspection.extract_images(file.file.read(), file.filename or "document.pdf", password, image)
+    return _download(data, f"{_stem(file.filename)}_{name}", mimetypes.guess_type(name)[0] or "application/octet-stream")
+
+
+@app.post("/api/permissions")
+def restrict_permissions(file: UploadFile, owner_password: Annotated[str, Form()], printing: Annotated[bool, Form()],
+                         copying: Annotated[bool, Form()], editing: Annotated[bool, Form()], password: Annotated[str, Form()] = "") -> Response:
+    out = core.restrict_permissions(file.file.read(), owner_password, printing=printing, copying=copying, editing=editing,
+                                    name=file.filename or "document.pdf", password=password)
+    return _download(out, f"{_stem(file.filename)}_restricted.pdf", "application/pdf")
 
 
 @app.post("/api/protect")

@@ -8,18 +8,22 @@ function group(label: string, ...ids: ToolId[]) {
 
 const GROUPS = [
   group('Pages & document', 'merge', 'split', 'organize', 'impose', 'bookmarks', 'metadata', 'attachments'),
-  group('Read & compare', 'text', 'compare', 'ocr'),
+  group('Read & compare', 'text', 'inspect', 'present', 'compare', 'ocr'),
   group('Edit & annotate', 'edit', 'copy-pdf', 'forms', 'form-builder', 'redact', 'signatures', 'digital-sign', 'stamps'),
-  group('Convert to PDF', 'word', 'excel', 'powerpoint', 'png', 'jpg', 'images'),
+  group('Convert to PDF', 'word', 'excel', 'powerpoint', 'html-pdf', 'png', 'jpg', 'images'),
   group('Spreadsheets', 'pdf-tables', 'sheet-view', 'excel-csv', 'csv-excel'),
   group('Text', 'markdown'),
   group('Developer', 'developer'),
   group('Photos', 'photo-resize', 'photo-crop', 'photo-rotate', 'photo-convert', 'photo-adjust', 'photo-info', 'photo'),
-  group('Export & finish', 'compress', 'pdf-images', 'sanitize', 'passwords', 'workflows'),
+  group('Export & finish', 'compress', 'pdf-images', 'embedded-images', 'sanitize', 'passwords', 'workflows'),
 ]
 const navigationTools = GROUPS.flatMap((section) => section.tools)
 
 const TOOL_PATHS: Record<ToolId, string> = {
+  inspect: 'M5 3h12v7M5 3v18h7M8 7h6m-6 4h3m8 7 3 3m-2-6a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  present: 'M3 4h18v13H3zM12 17v3m-4 2 4-2 4 2M10 8l5 3-5 3z',
+  'embedded-images': 'M3 4h15v13H3zM6 14l3-4 4 4 2-2 3 3M8 20h13V8',
+  'html-pdf': 'M14 2H5v20h14V7l-5-5Zm0 0v5h5M9 11l-2 2 2 2m5-4 2 2-2 2',
   merge: 'M5 3v5l7 5 7-5V3M12 13v8m-4-4 4 4 4-4',
   split: 'M12 21v-8L5 8V3m0 0L2 6m3-3 3 3m4 7 7-5V3m0 0-3 3m3-3 3 3',
   organize: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

@@ -53,7 +53,7 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
   const reference = checkedItems.find((item) => item.id === referenceId) ?? checkedItems[0]
   const referenceSize = reference && sizes[reference.page - 1] ? displayedSize(sizes[reference.page - 1], reference.rotation) : null
   const onReady = useCallback((ready: PDFDocumentProxy | null) => setRendered(ready), [])
-  const changed = !!doc && (items.length !== doc.numPages || items.some((item, i) => item.page !== i + 1 || item.rotation !== 0) || settings.cropEnabled || settings.resizeEnabled)
+  const changed = !!doc && (items.length !== doc.numPages || items.some((item, i) => item.page !== i + 1 || item.rotation !== 0) || settings.cropEnabled || settings.resizeEnabled || settings.paddingEnabled)
   const draft = useMemo<ProjectDraft<'organize'> | null>(() => file && doc ? { tool: 'organize', file, state: { items, selected: [...selected], settings, referenceId } } : null, [file, doc, items, selected, settings, referenceId])
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -121,7 +121,7 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
       setSizes(dimensions)
       setDoc(loaded)
       if (saved) {
-        setItems(saved.items); setSelected(new Set(saved.selected)); setSettings(saved.settings); setReferenceId(saved.referenceId)
+        setItems(saved.items); setSelected(new Set(saved.selected)); setSettings({ ...DEFAULT_ORGANIZE, ...saved.settings }); setReferenceId(saved.referenceId)
       } else resetPages(loaded.numPages)
       return true
     } catch (err) {
@@ -222,7 +222,7 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="font-medium">{checkedItems.length} of {count} pages selected for crop & resize</p>
+          <p className="font-medium">{checkedItems.length} of {count} pages selected for layout changes</p>
           <div className="flex gap-3">
             <button type="button" onClick={() => select(new Set(items.map((item) => item.id)))} className="text-rose-600 hover:underline dark:text-rose-400">Select all</button>
             <button type="button" onClick={() => select(new Set())} className="text-zinc-500 hover:underline">Clear selection</button>
@@ -276,6 +276,14 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
               <DimensionField label="Page height (mm)" value={settings.height} min={1} onChange={(height) => changeSettings({ height })} />
             </div>}
             <p className="text-sm text-zinc-500">Fit the retained content proportionally and center it on the new page. Extra space stays blank. Unchecked pages keep their size and crop.</p>
+          </>}
+          <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={settings.paddingEnabled} onChange={(e) => changeSettings({ paddingEnabled: e.target.checked })} className="size-4 accent-rose-600" />Add blank margins</label>
+          {settings.paddingEnabled && <>
+            <p className="text-sm text-zinc-500">Expand the selected pages after any crop or resize. The content keeps its scale.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {(['top', 'right', 'bottom', 'left'] as const).map((edge) => <DimensionField key={edge} label={`Added ${edge} margin (mm)`} value={settings.padding[edge]} min={0}
+                onChange={(value) => changeSettings({ padding: { ...settings.padding, [edge]: value } })} />)}
+            </div>
           </>}
         </div>
       </fieldset>

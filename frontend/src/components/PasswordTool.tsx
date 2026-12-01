@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { protectPdf, unlockPdf } from '../lib/api'
+import { protectPdf, setPdfPermissions, unlockPdf } from '../lib/api'
+import type { PdfPermissions } from '../lib/inspection'
 import { pickFiles } from '../lib/files'
 import { useReceive } from '../lib/handoff'
 import { passwordProblem, pdfPassword } from '../lib/passwords'
@@ -12,16 +13,19 @@ import { PageThumbnail } from './PageThumbnail'
 import { ResultCard } from './ResultCard'
 import { Button, DropOverlay, ErrorMessage, FIELD } from './ui'
 
-type Mode = 'protect' | 'unlock'
+type Mode = 'protect' | 'unlock' | 'restrict'
+const DEFAULT_PERMISSIONS: PdfPermissions = { printing: true, copying: false, editing: false }
 const MODES: { value: Mode; label: string; hint: string }[] = [
   { value: 'protect', label: 'Add password protection', hint: 'Require a password to open the copy' },
   { value: 'unlock', label: 'Save an unlocked copy', hint: 'Open the copy without a password' },
+  { value: 'restrict', label: 'Restrict permissions', hint: 'Choose what readers can do after opening the PDF' },
 ]
 
 export function PasswordTool({ active = true }: { active?: boolean }) {
   const [file, setFile] = useState<File | null>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [mode, setMode] = useState<Mode>('protect')
+  const [permissions, setPermissions] = useState(DEFAULT_PERMISSIONS)
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [visible, setVisible] = useState(false)
@@ -30,7 +34,7 @@ export function PasswordTool({ active = true }: { active?: boolean }) {
   const documentRef = useRef<PDFDocumentProxy | null>(null)
   const version = useRef(0)
   const loader = usePdfLoader()
-  const result = useResult<File>([file, mode, password, confirmation])
+  const result = useResult<File>([file, mode, password, confirmation, permissions])
 
   useEffect(() => () => {
     version.current += 1
@@ -46,6 +50,7 @@ export function PasswordTool({ active = true }: { active?: boolean }) {
     setDoc(null)
     setPassword('')
     setConfirmation('')
+    setPermissions(DEFAULT_PERMISSIONS)
     setVisible(false)
     setBusy(false)
     setError(null)
@@ -76,13 +81,14 @@ export function PasswordTool({ active = true }: { active?: boolean }) {
   const mismatch = confirmation !== password
 
   async function run() {
-    if (!file || !doc || busy || (mode === 'protect' && (problem || mismatch))) return
+    if (!file || !doc || busy || (mode !== 'unlock' && (problem || mismatch))) return
     const current = version.current
     const finish = result.begin()
     setBusy(true)
     setError(null)
     try {
-      const output = mode === 'protect' ? await protectPdf(file, password) : await unlockPdf(file)
+      const output = mode === 'restrict' ? await setPdfPermissions(file, password, permissions)
+        : mode === 'protect' ? await protectPdf(file, password) : await unlockPdf(file)
       if (version.current === current) finish(output)
     } catch (err) {
       if (version.current === current) setError((err as Error).message)
@@ -119,9 +125,15 @@ export function PasswordTool({ active = true }: { active?: boolean }) {
               <span className="block text-sm text-zinc-500">{option.hint}</span>
             </label>)}
           </div>
-          {mode === 'protect' && <div className="space-y-3">
+          {mode === 'restrict' && <div className="space-y-2 text-sm">
+            <p>Anyone can open this copy. PDF readers use the permissions password to change these settings. Enforcement depends on the reader.</p>
+            {(['printing', 'copying', 'editing'] as const).map((key) => <label key={key} className="flex items-center gap-2">
+              <input type="checkbox" checked={permissions[key]} onChange={(e) => setPermissions({ ...permissions, [key]: e.target.checked })} />Allow {key}
+            </label>)}
+          </div>}
+          {mode !== 'unlock' && <div className="space-y-3">
             <div>
-              <label htmlFor="new-pdf-password" className="mb-1 block text-sm font-medium">New password</label>
+              <label htmlFor="new-pdf-password" className="mb-1 block text-sm font-medium">{mode === 'restrict' ? 'Permissions password' : 'New password'}</label>
               <input id="new-pdf-password" type={visible ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" aria-describedby="new-pdf-password-hint" className={`${FIELD} w-full px-3 py-2`} />
             </div>
             <div>
@@ -139,10 +151,10 @@ export function PasswordTool({ active = true }: { active?: boolean }) {
       </>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {result.value && <ResultCard file={result.value} from="passwords" onDismiss={result.clear}>
-        {mode === 'unlock' ? 'Opens without a password.' : 'Requires the new password to open.'}
+        {mode === 'protect' ? 'Requires the new password to open.' : 'Opens without a password.'}
       </ResultCard>}
-      {doc && <Button onClick={run} disabled={busy || (mode === 'protect' && (!!problem || mismatch))}>
-        {busy ? 'Working…' : mode === 'protect' ? 'Create protected PDF' : 'Create unlocked copy'}
+      {doc && <Button onClick={run} disabled={busy || (mode !== 'unlock' && (!!problem || mismatch))}>
+        {busy ? 'Working…' : mode === 'restrict' ? 'Save PDF with permissions' : mode === 'protect' ? 'Create protected PDF' : 'Create unlocked copy'}
       </Button>}
     </div>
   )

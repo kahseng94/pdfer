@@ -139,6 +139,8 @@ function documentState(tool: unknown, state: Record<string, unknown>): boolean {
     case 'stamps': return typeof state.spec === 'string' && typeof state.numbersOn === 'boolean' && typeof state.watermarkOn === 'boolean'
       && stampStyle(state.numbers) && typeof state.numbers.start === 'number' && ['document', 'selected'].includes(state.numbers.mode as string)
       && NUMBER_FORMATS.some(([format]) => format === (state.numbers as Record<string, unknown>).format)
+      && (state.numbers.prefix === undefined || typeof state.numbers.prefix === 'string')
+      && (state.numbers.digits === undefined || typeof state.numbers.digits === 'number')
       && stampStyle(state.watermark) && typeof state.watermark.text === 'string' && draftNumbers(state.watermark, ['opacity', 'rotation'])
       && (state.imageOn === undefined || typeof state.imageOn === 'boolean')
       && (state.image === undefined || (object(state.image) && draftNumbers(state.image, ['width', 'margin', 'opacity', 'rotation'])
@@ -193,6 +195,8 @@ export function validateProject(value: unknown): asserts value is ProjectContent
     const settings = state.settings
     // Invalid numeric inputs are valid unfinished work, including NaN from an empty field.
     if (!object(settings) || typeof settings.cropEnabled !== 'boolean' || typeof settings.resizeEnabled !== 'boolean'
+      || (settings.paddingEnabled !== undefined && typeof settings.paddingEnabled !== 'boolean')
+      || (settings.padding !== undefined && (!object(settings.padding) || !draftNumbers(settings.padding, ['top', 'right', 'bottom', 'left'])))
       || !['a4', 'letter', 'custom'].includes(settings.paper as string) || !['portrait', 'landscape'].includes(settings.orientation as string)
       || typeof settings.width !== 'number' || typeof settings.height !== 'number' || !object(settings.crop)
       || !['top', 'right', 'bottom', 'left'].every((key) => typeof (settings.crop as Record<string, unknown>)[key] === 'number')) throw new Error(FORMAT_ERROR)

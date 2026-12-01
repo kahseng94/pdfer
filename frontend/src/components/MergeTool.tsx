@@ -39,9 +39,11 @@ type Item = {
 
 export function MergeTool({ active = true }: { active?: boolean }) {
   const [items, setItems] = useState<Item[]>([])
+  const [interleave, setInterleave] = useState(false)
+  const [reverseBacks, setReverseBacks] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const result = useResult<File>(items.map((it) => it.file))
+  const result = useResult<File>([interleave, reverseBacks, ...items.map((it) => it.file)])
   // Files removed while their preview was still loading; their docs get destroyed on arrival.
   const removed = useRef(new Set<string>())
   const loader = usePdfLoader()
@@ -98,7 +100,7 @@ export function MergeTool({ active = true }: { active?: boolean }) {
     setError(null)
     const finish = result.begin()
     try {
-      finish(await mergePdfs(items.map((it) => it.file)))
+      finish(await mergePdfs(items.map((it) => it.file), interleave, reverseBacks))
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -162,6 +164,13 @@ export function MergeTool({ active = true }: { active?: boolean }) {
 
       {!empty && (
         <>
+          <fieldset disabled={busy} className="space-y-2 text-sm">
+            <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={interleave} onChange={(e) => setInterleave(e.target.checked)} />Interleave front and back scans</label>
+            {interleave && <>
+              <p>Put the PDF of fronts first and the PDF of backs second. Pages alternate, then any remaining pages are appended.</p>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={reverseBacks} onChange={(e) => setReverseBacks(e.target.checked)} />Backs were scanned in reverse order</label>
+            </>}
+          </fieldset>
           {unreadable > 0 && (
             <ErrorMessage>
               Remove the {unreadable === 1 ? 'file' : `${unreadable} files`} that can’t be read before merging.
@@ -171,8 +180,8 @@ export function MergeTool({ active = true }: { active?: boolean }) {
           {protectedInput && <p className="text-sm text-zinc-500">The merged PDF will use the password for {protectedInput.file.name}.</p>}
           {result.value && <ResultCard file={result.value} from="merge" onDismiss={result.clear} />}
 
-          <Button onClick={merge} disabled={busy || items.length < 2 || items.some((it) => !it.doc)}>
-            {busy ? 'Merging…' : items.length < 2 ? 'Add at least two PDFs' : `Merge ${items.length} PDFs`}
+          <Button onClick={merge} disabled={busy || items.length < 2 || (interleave && items.length !== 2) || items.some((it) => !it.doc)}>
+            {busy ? 'Merging…' : interleave ? items.length === 2 ? 'Interleave scans' : 'Choose exactly two scan files' : items.length < 2 ? 'Add at least two PDFs' : `Merge ${items.length} PDFs`}
           </Button>
         </>
       )}

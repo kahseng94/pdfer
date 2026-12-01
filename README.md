@@ -203,6 +203,12 @@ copy from, and copies already pasted keep their content. Choosing another PDF
 to paste into keeps the PDF on the left and its selection. Saved projects
 store the PDFs you copied from, so resuming one reopens them.
 
+### Interleave front and back scans
+
+In **Merge**, enable **Interleave front and back scans** to alternate pages from two PDFs.
+Put the fronts first. Choose **Backs were scanned in reverse order** when the scanner
+produced the backs last-page-first. Extra pages from either stack follow the paired pages.
+
 ### Organize, crop and resize pages
 
 Use **Organize** to reorder, rotate, duplicate or remove pages. Check the
@@ -232,6 +238,10 @@ after rendering and saves the exact previewed bytes. Changing the page
 order, selection or settings clears the old preview. Preview generation
 can be cancelled, and protected inputs keep their opening password.
 **Reset all changes** restores the original page order, rotation and size.
+
+Enable **Add blank margins** to expand any of the four visible edges in millimetres.
+Margins apply to checked pages after cropping and resizing. This last step preserves
+the scale of the page contents, including on rotated pages.
 
 ### Booklets and pages per sheet
 
@@ -567,6 +577,11 @@ and this tool makes no backend requests or external uploads.
 
 ### Search and extract text
 
+**Word count and reading time** shows words, Unicode characters and estimated reading
+time for the document and each page, using 200 words per minute. **Download HTML**
+exports the selected text as a standalone HTML document with one section per page
+and optional headings. Scanned pages can first be recognized with **OCR**.
+
 Open **Search & text** and choose a PDF, drop one anywhere on the tab, or
 use another tool's **Open in Search & text** button. Text extraction runs
 locally in the browser, one page at a time, with progress and cancellation.
@@ -599,6 +614,22 @@ may have imperfect spacing or reading order. Extraction reads the PDF text
 data, so cropping alone should not be used to remove sensitive text. Large
 documents are bounded to 10 million extracted characters, 500,000 text
 items overall and 50,000 per page; split larger PDFs before extraction.
+
+### Inspect and present PDFs
+
+**PDF inspector** shows the PDF version, encryption, tagging and fast-web-view status,
+the fonts and their embedding status, image color spaces and annotation types. Its
+file-size breakdown counts each stored stream once. Per-page values show both
+drawing instructions and the bytes used by images, fonts and nested drawings.
+An inline image contributes to the stream that contains it.
+
+**Extract embedded images** lists the pictures inside a PDF, including inline images
+and pictures in nested forms. Save one image or download a ZIP. Shared picture
+objects appear once. The extractor keeps the original encoding when possible and
+applies transparency masks when creating an image that needs alpha.
+
+**Present PDF** fits one page to the screen. Use the arrow keys, Page Up, Page Down,
+Home or End to move between slides, and Escape to leave the presentation.
 
 ### Local OCR
 
@@ -1056,6 +1087,13 @@ password you opened them with, and the tables are saved without one. Merged
 cells are split across the cells they cover, and cells spanning several lines
 keep their line breaks. Check the preview before relying on the result.
 
+### HTML to PDF
+
+**HTML to PDF** under **Convert to PDF** accepts a local HTML file or pasted markup.
+Preview the document, then choose **Print or save as PDF**. It keeps static document
+structure, tables, supported inline and embedded styles, and embedded raster images.
+Remote images display their alt text. Conversion runs locally.
+
 ### Markdown editor
 
 **Markdown editor**, under **Text**, opens a `.md` or `.markdown` file, or
@@ -1175,7 +1213,10 @@ watermark, or any combination.
 Select pages with ranges or thumbnails; overlapping ranges mark each page
 once, in document order. Every original page remains in the output.
 
-Page numbers support four formats, a starting number, and either document
+Page numbers support four standard formats and **Bates numbering**. For Bates
+identifiers, enter a prefix such as `CASE-` and a minimum digit count such as 6
+to produce `CASE-000001`. Saved projects and workflow presets retain these settings.
+All formats support a starting number and either document
 page order or a sequence counting only selected pages. The total in an
 “of total” format is the last number in that sequence. Numbers can be aligned
 left, center or right in the header or footer. Watermarks have nine positions,
@@ -1204,6 +1245,11 @@ Preview generation can be cancelled. Text stays selectable, page cropping
 and rotation are respected, and protected inputs keep their opening password.
 
 ### Passwords
+
+Choose **Restrict permissions** to create an AES-256 PDF that opens freely.
+Set the permissions password and independently allow printing, copying or editing.
+Apply permissions to the finished file, since later PDF rewrites can change its
+encryption settings. PDF readers that honor permission flags apply the restrictions.
 
 Protected PDFs prompt for their password in every PDF tool, including image
 export. Incorrect passwords can be retried. Merge prompts for each protected
@@ -1318,7 +1364,10 @@ separate. Results are packaged locally with `fflate` after every file succeeds.
 | `GET /api/ocr/status` | optional query `engine=tesseract\|paddleocr` (default `tesseract`) | selected engine availability, recognition languages and `can_rotate` |
 | `POST /api/ocr/page` | `image` (PNG), `languages` (`eng+fra` for Tesseract or `auto` for Paddle), `dpi` (150 or 300), optional `rotate` (default false), `engine` (default `tesseract`) | an invisible, one-page PDF text layer and `X-OCR-Rotation` (clockwise correction) |
 | `POST /api/ocr/assemble` | `file`, `layers` (PDF text layers), `pages` (JSON page-number list), optional `password`, `rotations` (aligned JSON list of 0/90/180/270, default all zero) | `<name>_searchable.pdf`, preserving original content and password with the requested page rotations |
-| `POST /api/merge` | `files` (2 or more, in order), optional `passwords` | `merged.pdf` |
+| `POST /api/merge` | `files` (2 or more, in order), optional `passwords`, `interleave`, `reverse_backs` | `merged.pdf` or `interleaved.pdf` for two scan files |
+| `POST /api/inspect` | `file`, optional `password` | JSON report of version, encryption, file and page sizes, fonts, images, color spaces and annotations |
+| `POST /api/embedded-images` | `file`, optional image ID from the inspector in `image`, optional `password` | One extracted image, or a ZIP of all embedded images |
+| `POST /api/permissions` | `file`, `owner_password`, booleans `printing`, `copying`, `editing`, optional source `password` | A restricted PDF that opens freely |
 | `POST /api/split` | `file`, `mode`, `ranges`, optional `password` | a PDF, or a zip if there are several outputs |
 | `POST /api/organize` | `file`, `pages`, optional `layout` (JSON), optional `password` | `<name>_organized.pdf`, used for preview and download |
 | `POST /api/impose` | `file`, `settings` (JSON: `mode` `nup` or `booklet`; `perSheet` 2, 4, 6, 8, 9 or 16; `paper` `source`, `a5`, `a4`, `a3`, `letter`, `legal` or `tabloid`; `orientation` `auto`, `portrait` or `landscape`; `order` `across` or `down`; `rtl`, `borders`, `repeat`, `longEdge` booleans; `margin` and `gap` in mm, 0–50; `pages` ranges, default every page), optional `password` | `<name>_<n>up.pdf` or `<name>_booklet.pdf` |
@@ -1382,7 +1431,9 @@ size. Calls that only provide `files` retain the original sizing behavior.
 enabled).
 Both objects contain `position`, `size`, `margin`, `color` and `family`
 (`sans`, `serif`, `mono`). Numbers add `start`, `mode` (`document` or
-`selected`) and `format` (`number`, `page`, `of-total`, `page-of-total`).
+`selected`) and `format` (`number`, `page`, `of-total`, `page-of-total`, `bates`).
+The Bates format takes a `prefix` of up to 64 characters and a minimum `digits`
+width from 1 to 12 (default 6).
 Watermarks add single-line `text` (up to 200 characters), `opacity` (0.01–1)
 and clockwise `rotation` (−180 to 180). Positions are `top-left`,
 `top-center`, `top-right`, `bottom-left`, `bottom-center` and `bottom-right`;
@@ -1403,7 +1454,7 @@ clockwise `rotation` (−180 to 180), and draws the uploaded `image` file.
 rotation in degrees, e.g. `3:90, 1, 2:180`. Pages left out are dropped, and a
 page may be listed more than once.
 
-Organize's optional `layout` applies crop/resize to **1-based output
+Organize's optional `layout` applies cropping, resizing and added margins to **1-based output
 positions**, after applying the `pages` list and its rotations. This lets
 copies of the same source page have different layouts. For example:
 
@@ -1415,8 +1466,9 @@ copies of the same source page have different layouts. For example:
 }
 ```
 
-Crop margins and target dimensions are physical millimetres. Set `crop`
-or `resize` to `null` to disable that operation; at least one must be set.
+Crop margins and target dimensions are physical millimetres. Optional `padding`
+uses the same four edge names as `crop` and expands the output after resizing.
+Supply at least one of `crop`, `resize` or `padding`.
 Margins are 0–5080 mm and must leave at least 1 mm of visible page in both
 dimensions. Resize dimensions are 1–5080 mm, with proportional fitting and
 centering. Omitting `layout` keeps the original organize API behavior.
