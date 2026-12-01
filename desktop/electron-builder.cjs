@@ -37,7 +37,12 @@ module.exports = {
     hardenedRuntime: settings.osSigning, notarize: settings.notarize,
     extraFiles: [{ from: path.join(distribution, 'Sparkle.framework'), to: 'Frameworks/Sparkle.framework' }],
     extraResources: [{ from: 'desktop/resources/native', to: 'native' }],
+    entitlements: 'desktop/capture-entitlements.plist',
+    entitlementsInherit: 'desktop/capture-entitlements.plist',
     extendInfo: {
+      NSCameraUsageDescription: 'Use the camera when you choose to scan a code, take a photo, or record a video.',
+      NSMicrophoneUsageDescription: 'Use your microphone when you choose to record audio or video.',
+      NSAudioCaptureUsageDescription: 'Include system audio when you choose to record your screen.',
       ...(settings.publicKey ? { SUPublicEDKey: settings.publicKey } : {}),
       ...(settings.feedURL ? { SUFeedURL: settings.feedURL } : {}),
       SUEnableAutomaticChecks: false, SUAutomaticallyUpdate: false, SUAllowsAutomaticUpdates: false,

@@ -49,6 +49,7 @@ export const TOOLS = [
   { id: 'photo-info', label: 'Photo details', takes: 'photo' },
   { id: 'photo', label: 'Passport photo', takes: 'image' },
   { id: 'developer', label: 'Developer tools', takes: null },
+  { id: 'catalog', label: 'Tool library', takes: null },
 ] as const satisfies readonly { id: string; label: string; takes: FileKind | null }[]
 
 export type Tool = (typeof TOOLS)[number]

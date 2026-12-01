@@ -43,3 +43,10 @@ https://github.com/astral-sh/uv/tree/main
 PaddleOCR, PaddlePaddle, their dependencies, and pinned PP-OCRv6 model files are
 downloaded only when the user chooses Install PaddleOCR. Their license metadata
 is retained in the local OCR environment.
+
+Media tools use the FFmpeg executable provided by the pinned imageio-ffmpeg wheel.
+The desktop bundle includes its platform-specific version, configuration, license
+notice and license texts under `licenses/native/ffmpeg`.
+
+[FFmpeg source](https://ffmpeg.org/download.html) ·
+[Distribution and build sources](https://github.com/imageio/imageio-ffmpeg/blob/main/tools/download_ffmpeg.py)

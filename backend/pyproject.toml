@@ -12,8 +12,12 @@ dependencies = [
     "croniter>=6,<8",
     "fastapi>=0.143.3",
     "fonttools>=4.67.0",
+    "imageio-ffmpeg>=0.6,<1",
     "img2pdf>=0.6.3",
     "lxml>=6,<7",
+    "markdown-it-py>=3,<5",
+    "markdownify>=1.1,<2",
+    "numpy>=2.3,<3",
     "openpyxl>=3.1.5",
     "pdfplumber>=0.11.7",
     "pi-heif>=1.4.0",
@@ -27,12 +31,15 @@ dependencies = [
     "pyyaml>=6,<7",
     "qrcode>=8,<9",
     "rcssmin>=1.2,<2",
+    "regex>=2024.11",
+    "reportlab>=4.3,<5",
     "semantic-version>=2.10,<3",
     "sqlparse>=0.5,<1",
     "tinycss2>=1.4,<2",
     "tzdata>=2026.6",
     "ua-parser>=1,<2",
     "uvicorn[standard]>=0.54.0",
+    "zxing-cpp>=2.3,<4",
 ]
 
 [project.scripts]
