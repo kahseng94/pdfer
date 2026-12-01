@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useWorkspace } from './workspace/useWorkspace'
 import { Home, SearchDialog, Star } from './workspace/Workspace'
-import { record, type Entry, type Library } from './workspace/discovery'
+import { preferences, record, type Entry, type Library } from './workspace/discovery'
 import type { ToolRequest } from './workspace/delivery'
 import { remember } from './workspace/recentFiles'
 import './workspace/workspace.css'
@@ -72,7 +72,15 @@ export default function App() {
 
   const model = useWorkspace()
   const [search, setSearch] = useState(false)
-  const [requested, setRequested] = useState<Partial<Record<Library, ToolRequest>>>({})
+  const [requested, setRequested] = useState<Partial<Record<Library, ToolRequest>>>(() => {
+    const history = preferences().history
+    const saved: Partial<Record<Library, ToolRequest>> = {}
+    for (const library of ['catalog', 'developer'] as const) {
+      const key = history.find(item => item.key.startsWith(library + ':'))?.key
+      if (key) saved[library] = {slug: key.slice(library.length + 1), sequence: 0}
+    }
+    return saved
+  })
   const [child, setChild] = useState<Partial<Record<Library, string>>>({})
   const seq = useRef(0)
   const currentKey =

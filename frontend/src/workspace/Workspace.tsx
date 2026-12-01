@@ -392,7 +392,7 @@ export function Home({
     try {
       const file = await reopen(row.id)
       if (file) {
-        const entry = lookup.get(row.tool)
+        const entry = await model.resolve(row.tool)
         if (entry) open(entry, file)
         else pick(file)
       } else {

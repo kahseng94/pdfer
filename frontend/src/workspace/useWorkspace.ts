@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type { DevTool } from '../developer/types'
 import {
   applyTheme,
@@ -15,6 +15,7 @@ export function useWorkspace() {
     [entries, setEntries] = useState<Entry[]>(nativeEntries)
   const [errors, setErrors] = useState<string[]>([]),
     [attempt, retry] = useState(0)
+  const catalogReady = useRef<Promise<Entry[]>>(Promise.resolve(nativeEntries))
   useEffect(() => {
     const request = new AbortController()
     async function index() {
@@ -25,13 +26,15 @@ export function useWorkspace() {
           return libraryEntries((await response.json()) as DevTool[], lib)
         }),
       )
-      if (request.signal.aborted) return
-      setEntries([...nativeEntries, ...results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))])
+      if (request.signal.aborted) return nativeEntries
+      const indexed = [...nativeEntries, ...results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))]
+      setEntries(indexed)
       setErrors(
         results.flatMap((r, i) => (r.status === 'rejected' ? [i ? 'Developer tools' : 'Tool library'] : [])),
       )
+      return indexed
     }
-    void index()
+    catalogReady.current = index()
     return () => request.abort()
   }, [attempt])
   useEffect(() => {
@@ -50,5 +53,8 @@ export function useWorkspace() {
     media.addEventListener('change', change)
     return () => media.removeEventListener('change', change)
   }, [prefs.theme])
-  return { prefs, entries, errors, retry: () => retry((n) => n + 1) }
+  async function resolve(key: string) {
+    return entries.find(entry=>entry.key===key) ?? (await catalogReady.current).find(entry=>entry.key===key)
+  }
+  return { prefs, entries, errors, resolve, retry: () => retry((n) => n + 1) }
 }
