@@ -15,31 +15,37 @@ type Pictures = { urls: Map<string, string>; failed: number }
 const empty = (): Pictures => ({ urls: new Map(), failed: 0 })
 /** Native windows retain their global request policy. Only this opt-in preview fetches remote raster pictures. */
 export function useDesktopPictures(enabled: boolean, urls: string[]) {
-  const [result, setResult] = useState<Pictures>(empty)
+  const api = window.pdferDesktop
+  const signature = enabled && api?.markdownPicture
+    ? JSON.stringify([...new Set(urls.map(webPicture).filter((s): s is string => !!s))]) : ''
+  const [result, setResult] = useState(() => ({ ...empty(), signature }))
   const cache = useRef(new Map<string, string>())
-  const signature = JSON.stringify([...new Set(urls.map(webPicture).filter((s): s is string => !!s))])
+  if (result.signature !== signature) {
+    const requested = new Set<string>(signature ? JSON.parse(signature) : [])
+    const retained = new Map([...result.urls].filter(([url]) => requested.has(url)))
+    setResult({ signature, urls: retained, failed: 0 })
+  }
   useEffect(() => {
-    const api = window.pdferDesktop
-    if (!enabled || !api?.markdownPicture) { cache.current.clear(); setResult(empty()); return }
+    const cached = cache.current
+    if (!signature || !api?.markdownPicture) { cached.clear(); return }
     const requested: string[] = JSON.parse(signature)
-    for (const url of cache.current.keys()) if (!requested.includes(url)) cache.current.delete(url)
+    for (const url of cached.keys()) if (!requested.includes(url)) cached.delete(url)
     let live = true, id = '', failures = 0
-    setResult({ urls: new Map(cache.current), failed: 0 })
     void (async () => {
       for (const url of requested) {
         if (!live) break
-        if (cache.current.has(url)) continue
+        if (cached.has(url)) continue
         try {
           id = crypto.randomUUID()
           const data = await api.markdownPicture!(id, url)
           if (!live) break
-          cache.current.set(url, data)
+          cached.set(url, data)
         } catch { if (live) failures++ }
-        if (live) setResult({ urls: new Map(cache.current), failed: failures })
+        if (live) setResult({ signature, urls: new Map(cached), failed: failures })
         id = ''
       }
     })()
     return () => { live = false; if (id) api.cancelMarkdownPicture?.(id) }
-  }, [enabled, signature])
+  }, [api, signature])
   return result
 }

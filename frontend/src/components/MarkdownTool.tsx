@@ -48,20 +48,29 @@ export function MarkdownTool({ active = true, catalogMode }: { active?: boolean;
   const [pending, setPending] = useState<{ what: string; run: () => void } | null>(null)
   const [printing, setPrinting] = useState(0)
   const [showImages, setShowImages] = useState(false)
-  const [attached, setAttached] = useState<File[]>([])
   const [local, setLocal] = useState<Map<string, string>>(new Map())
-  useEffect(() => {
-    const urls = new Map<string, string>(), owned: string[] = []
-    for (const file of attached) {
+  const ownedPictures = useRef(new Set<string>())
+  function attachPictures(files: File[]) {
+    const owned = ownedPictures.current
+    for (const url of owned) URL.revokeObjectURL(url)
+    owned.clear()
+    const urls = new Map<string, string>()
+    for (const file of files) {
       const url = URL.createObjectURL(file)
-      owned.push(url)
+      owned.add(url)
       if (file.webkitRelativePath) urls.set(file.webkitRelativePath, url)
       // Basenames resolve only when unambiguous.
       urls.set(file.name, urls.has(file.name) ? '' : url)
     }
     setLocal(urls)
-    return () => { for (const url of owned) URL.revokeObjectURL(url) }
-  }, [attached])
+  }
+  useEffect(() => {
+    const owned = ownedPictures.current
+    return () => {
+      for (const url of owned) URL.revokeObjectURL(url)
+      owned.clear()
+    }
+  }, [])
   const editor = useRef<HTMLTextAreaElement>(null)
   const preview = useRef<HTMLDivElement>(null)
 
@@ -115,7 +124,7 @@ export function MarkdownTool({ active = true, catalogMode }: { active?: boolean;
     setError(null)
     setDoc(next)
     setShowImages(false)
-    setAttached([])
+    attachPictures([])
   }
 
   async function read(file: File) {
@@ -319,7 +328,7 @@ export function MarkdownTool({ active = true, catalogMode }: { active?: boolean;
     {confirm}
     {plain && plain.images > 0 && <div className="flex flex-wrap items-center gap-3 text-sm">
       <label className="flex items-center gap-2"><input type="checkbox" checked={showImages} onChange={e => setShowImages(e.target.checked)} />Show referenced images</label>
-      {showImages && <><span className="text-zinc-500">Web pictures load from their image hosts.</span><label>Attach local pictures<input type="file" multiple accept="image/*" className="ml-2" onChange={e => setAttached(Array.from(e.target.files ?? []))} /></label></>}
+      {showImages && <><span className="text-zinc-500">Web pictures load from their image hosts.</span><label>Attach local pictures<input type="file" multiple accept="image/*" className="ml-2" onChange={e => attachPictures(Array.from(e.target.files ?? []))} /></label></>}
       {enabled && remote.failed > 0 && <span role="status">{remote.failed} web picture{remote.failed === 1 ? '' : 's'} could not be loaded.</span>}
     </div>}
     {notice && <p role="status" className="text-sm text-zinc-500">{notice}</p>}
