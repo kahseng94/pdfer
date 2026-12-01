@@ -112,6 +112,15 @@ def test_financial_calculators():
         run("savings-goal", principal=0, target=1000, rate=0, deposit=0)
 
 
+def test_amortization_reconciles_each_displayed_cent():
+    schedule = run("loan-calculator", principal=1000, rate=0, months=3)["rows"]
+    assert [row[1] for row in schedule] == ["333.33", "333.33", "333.34"]
+    schedule = run("loan-calculator", principal=1234.56, rate=7.75, months=19)["rows"]
+    assert sum(Decimal(row[2]) for row in schedule) == Decimal("1234.56")
+    assert all(Decimal(row[1]) == Decimal(row[2]) + Decimal(row[3]) for row in schedule)
+    assert schedule[-1][-1] == "0.00"
+
+
 def test_math_boundary_cases():
     assert run("percentage-calculator", a=20, b=80) == "16"
     assert rows("proportion-calculator", a="", b=4, c=9, d=12)["A"] == "3"

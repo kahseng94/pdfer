@@ -207,14 +207,23 @@ def loan(v, mortgage=False):
     else:
         amount = dec(v, "principal", CENT, "1e15")
         count = v.number("months", 1, 1200, integer=True)
+    amount = amount.quantize(CENT, rounding=ROUND_HALF_UP)
+    if amount < CENT:
+        raise ValueError("The financed amount must be at least one cent.")
     rate = dec(v, "rate", 0, 100) / 1200
-    scheduled = amount / count if not rate else amount * rate / (1 - (1 + rate) ** (-count))
-    extra = dec(v, "extra", 0, "1e15")
+    discount = 1 - (1 + rate) ** (-count)
+    scheduled = amount * rate / discount if discount else amount / count
+    # A cent-denominated payment must cover the rounded interest and retire principal.
+    scheduled = max(
+        scheduled.quantize(CENT, rounding=ROUND_HALF_UP),
+        (amount * rate).quantize(CENT, rounding=ROUND_HALF_UP) + CENT,
+    )
+    extra = dec(v, "extra", 0, "1e15").quantize(CENT, rounding=ROUND_HALF_UP)
     balance = amount
     interest_sum = D(0)
     rows = []
     for month in range(1, count + 1):
-        interest = balance * rate
+        interest = (balance * rate).quantize(CENT, rounding=ROUND_HALF_UP)
         if month == count:
             principal = balance
         else:

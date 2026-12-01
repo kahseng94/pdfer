@@ -170,7 +170,12 @@ export function QrScanner({ active }: { active: boolean }) {
       {result && (
         <label className="block text-sm">
           Decoded QR content
-          <textarea readOnly value={result} className={FIELD + ' block w-full font-mono'} />
+          <textarea
+            aria-label="Decoded QR content"
+            readOnly
+            value={result}
+            className={FIELD + ' block w-full font-mono'}
+          />
         </label>
       )}
       {error && <p role="alert">{error}</p>}
