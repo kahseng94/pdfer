@@ -1,5 +1,6 @@
 # Build on each target OS/architecture. Native dependencies are never cross-built.
 import os
+import subprocess
 import sys
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
@@ -9,7 +10,7 @@ sys.path.insert(0, str(root / "desktop"))
 from collect_licenses import license_files
 tesseract = Path(os.environ["PDFER_BUILD_TESSERACT"])
 tessdata = Path(os.environ["PDFER_BUILD_TESSDATA"])
-datas = collect_data_files("pdfer", includes=["fonts/*"])
+datas = collect_data_files("pdfer", includes=["fonts/*", "catalog/packs/*.txt", "catalog/packs/**/*.txt", "catalog/packs/**/*.json"])
 for package in ("cron_descriptor", "tzdata"):
     datas += collect_data_files(package)
 for name in ("eng.traineddata", "osd.traineddata"):
@@ -31,10 +32,23 @@ binaries = [(str(tesseract), "ocr")]
 if os.name == "nt":
     binaries += [(str(path), "ocr") for path in tesseract.parent.glob("*.dll")]
 
+# Keep the FFmpeg executable in the location used by the platform-specific wheel.
+import imageio_ffmpeg
+ffmpeg_dir = Path(imageio_ffmpeg.__file__).parent / 'binaries'
+ffmpeg_binary = next(file for file in ffmpeg_dir.glob('ffmpeg-*') if file.is_file())
+binaries.append((str(ffmpeg_binary), "imageio_ffmpeg/binaries"))
+media_notice = root / "desktop/build/ffmpeg-build.txt"
+media_notice.parent.mkdir(parents=True, exist_ok=True)
+media_notice.write_bytes(subprocess.check_output([str(ffmpeg_binary), "-version"]) +
+                        subprocess.check_output([str(ffmpeg_binary), "-hide_banner", "-L"]))
+datas.append((str(media_notice), "licenses/native/ffmpeg"))
+datas.extend((str(notice), "licenses/native/ffmpeg") for notice in (root / "desktop/licenses/ffmpeg").glob("COPYING.*"))
+datas += collect_data_files("imageio_ffmpeg", includes=["binaries/*.txt", "binaries/*LICENSE*", "binaries/*.md"])
+datas += collect_data_files("reportlab", includes=["fonts/*"])
 a = Analysis([str(root / "desktop/backend_entry.py")], pathex=[str(root / "backend/src")],
              binaries=binaries, datas=datas,
              hiddenimports=["uvicorn.logging", "uvicorn.loops.asyncio", "uvicorn.protocols.http.h11_impl",
-                            "uvicorn.lifespan.on"] + collect_submodules("pdfer.developer.packs") + collect_submodules("ua_parser_builtins"),
+                            "uvicorn.lifespan.on"] + collect_submodules("pdfer.developer.packs") + collect_submodules("pdfer.catalog.packs") + collect_submodules("ua_parser_builtins"),
              excludes=["pytest", "pypdfium2", "tkinter"], noarchive=False)
 a.datas += [(str(Path(destination) / Path(source).name), source, "DATA") for source, destination in license_files(a.binaries)]
 pyz = PYZ(a.pure)

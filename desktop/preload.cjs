@@ -9,6 +9,11 @@ function subscribe(channel, callback) {
 contextBridge.exposeInMainWorld('pdferDesktop', {
   // main.cjs passes this flag when the window has no system title bar.
   titleBar: process.argv.includes('--pdfer-hidden-title-bar') ? 'hidden' : 'native',
+  authorizeCapture: (kinds) => {
+    if (!navigator.userActivation.isActive) return Promise.reject(new Error('Start capture with the capture button.'))
+    return ipcRenderer.invoke('capture:authorize', kinds)
+  },
+  releaseCapture: (id) => ipcRenderer.send('capture:release', id),
   developerRequest: (id, spec) => ipcRenderer.invoke('developer:http', id, spec),
   cancelDeveloperRequest: (id) => ipcRenderer.invoke('developer:cancel-http', id),
   getUpdateState: () => ipcRenderer.invoke('updates:state'),

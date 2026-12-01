@@ -7,7 +7,11 @@ export type UpdateState = {
 }
 export type OcrSetupState = { status: 'idle' | 'installing' | 'ready' | 'error' | 'unsupported'; message?: string }
 
+export type CaptureKind = 'camera' | 'microphone' | 'display'
+
 export interface DesktopApi {
+  authorizeCapture?(kinds: CaptureKind[]): Promise<string>
+  releaseCapture?(id: string): void
   /** 'hidden' when the window has no system title bar and the page must leave room for the window buttons. */
   titleBar: 'hidden' | 'native'
   getUpdateState(): Promise<UpdateState>

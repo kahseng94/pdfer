@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
+from pdfer.catalog.routes import router as catalog_router
 from pdfer.developer.routes import router as developer_router
 
 import uvicorn
@@ -43,6 +44,7 @@ FRONTEND_DIST = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 
 app = FastAPI(title="pdfer")
 app.include_router(developer_router)
+app.include_router(catalog_router)
 
 
 @app.exception_handler(core.PdfToolError)

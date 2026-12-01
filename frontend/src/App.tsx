@@ -195,6 +195,9 @@ export default function App() {
             <section id="panel-csv-excel" role="tabpanel" aria-labelledby="tab-csv-excel" hidden={tool !== 'csv-excel'}>
               <CsvExcelTool active={tool === 'csv-excel'} />
             </section>
+            <section id="panel-catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden={tool !== 'catalog'}>
+              <DeveloperTool active={tool === 'catalog'} library="catalog" />
+            </section>
             <section id="panel-developer" role="tabpanel" aria-labelledby="tab-developer" hidden={tool !== 'developer'}>
               <DeveloperTool active={tool === 'developer'} />
             </section>

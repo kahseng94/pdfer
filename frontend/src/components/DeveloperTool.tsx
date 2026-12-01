@@ -1,5 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { panels, runners, runRemote, type DevOutput, type DevTool, type FormValues } from '../developer/types'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  panels,
+  previews,
+  runners,
+  runCatalog,
+  runRemote,
+  type DevOutput,
+  type DevTool,
+  type FormValues,
+} from '../developer/types'
 import { saveFile } from '../lib/api'
 import { Button, ErrorMessage, FIELD } from './ui'
 
@@ -34,20 +43,27 @@ function Tree({ name, value, depth = 0 }: { name: string; value: unknown; depth?
   )
 }
 
+const renderPreviews = Object.fromEntries(
+  Object.entries(previews).map(([id, Preview]) => [id, (output: DevOutput) => <Preview output={output} />]),
+)
 function Output({ output, name }: { output: DevOutput; name: string }) {
   const [copied, setCopied] = useState('')
   const [page, setPage] = useState(0)
   const picture = useRef<HTMLImageElement>(null)
+  const audio = useRef<HTMLAudioElement>(null)
+  const video = useRef<HTMLVideoElement>(null)
   useEffect(() => {
-    if (!picture.current || !output.file?.type.startsWith('image/')) return
+    const element = picture.current ?? audio.current ?? video.current
+    if (!element || !output.file) return
     const url = URL.createObjectURL(output.file)
-    picture.current.src = url
+    element.src = url
     return () => URL.revokeObjectURL(url)
   }, [output.file])
   const rows = output.rows ?? []
   const current = Math.min(page, Math.max(0, Math.ceil(rows.length / 80) - 1))
   return (
     <section className="space-y-3" aria-label="Tool result">
+      {renderPreviews[name]?.(output)}
       {'tree' in output && <Tree name="Root" value={output.tree} />}
       {output.columns && (
         <div className="overflow-x-auto">
@@ -99,6 +115,18 @@ function Output({ output, name }: { output: DevOutput; name: string }) {
           src={output.image}
         />
       )}
+      {output.file?.type.startsWith('audio/') && (
+        <audio ref={audio} controls aria-label={name + ' result'} className="w-full" />
+      )}
+      {output.file?.type.startsWith('video/') && (
+        <video
+          ref={video}
+          controls
+          playsInline
+          aria-label={name + ' result'}
+          className="max-h-96 max-w-full"
+        />
+      )}
       {output.text !== undefined && (
         <>
           <label className="block text-sm font-medium">
@@ -138,11 +166,13 @@ function Output({ output, name }: { output: DevOutput; name: string }) {
   )
 }
 
-function ToolForm({ tool, active }: { tool: DevTool; active: boolean }) {
+type Library = 'catalog' | 'developer'
+function ToolForm({ tool, active, library }: { tool: DevTool; active: boolean; library: Library }) {
   const [values, setValues] = useState<FormValues>(() =>
     Object.fromEntries(tool.fields.map((f) => [f.key, f.default])),
   )
-  const [files, setFiles] = useState<File[]>([])
+  const [selectedFiles, setSelectedFiles] = useState<Record<string, File[]>>({})
+  const files = useMemo(() => tool.fields.flatMap((f) => selectedFiles[f.key] ?? []), [tool, selectedFiles])
   const [output, setOutput] = useState<DevOutput | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -166,7 +196,7 @@ function ToolForm({ tool, active }: { tool: DevTool; active: boolean }) {
       const handler = runners[tool.id]
       const result = handler
         ? await handler(values, files, request.signal)
-        : await runRemote(tool.id, values, files, request.signal)
+        : await (library === 'catalog' ? runCatalog : runRemote)(tool.id, values, files, request.signal)
       if (!request.signal.aborted) {
         setOutput(result)
         setRevision((n) => n + 1)
@@ -179,7 +209,7 @@ function ToolForm({ tool, active }: { tool: DevTool; active: boolean }) {
         setBusy(false)
       }
     }
-  }, [cancel, files, tool, values])
+  }, [cancel, files, tool, values, library])
   useEffect(() => {
     if (!active || !tool.live) return
     const first = window.setTimeout(() => void run(), 250)
@@ -225,16 +255,18 @@ function ToolForm({ tool, active }: { tool: DevTool; active: boolean }) {
                   <option key={o}>{o}</option>
                 ))}
               </select>
-            ) : f.kind === 'file' || f.kind === 'files' ? (
+            ) : f.kind === 'file' || f.kind === 'files' || f.kind === 'directory' ? (
               <input
                 aria-label={f.label}
                 type="file"
                 className={css}
-                multiple={f.kind === 'files'}
+                multiple={f.kind !== 'file'}
+                {...(f.kind === 'directory' ? { webkitdirectory: '' } : {})}
                 accept={f.accept || undefined}
                 onChange={(e) => {
                   clear()
-                  setFiles(Array.from(e.target.files ?? []))
+                  const selected = Array.from(e.target.files ?? [])
+                  setSelectedFiles((previous) => ({ ...previous, [f.key]: selected }))
                 }}
               />
             ) : (
@@ -274,7 +306,7 @@ const renderPanels = Object.fromEntries(
     (active: boolean) => <Component key={id} active={active} />,
   ]),
 )
-export function DeveloperTool({ active }: { active: boolean }) {
+export function DeveloperTool({ active, library = 'developer' }: { active: boolean; library?: Library }) {
   const [tools, setTools] = useState<DevTool[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -284,9 +316,9 @@ export function DeveloperTool({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active || tools !== null) return
     const request = new AbortController()
-    fetch('/api/developer/tools', { signal: request.signal })
+    fetch('/api/' + library + '/tools', { signal: request.signal })
       .then(async (r) => {
-        if (!r.ok) throw new Error('Could not load the developer tools.')
+        if (!r.ok) throw new Error('Could not load the tools.')
         const result: DevTool[] = await r.json()
         if (!request.signal.aborted) setTools(result.sort((a, b) => a.name.localeCompare(b.name)))
       })
@@ -294,7 +326,7 @@ export function DeveloperTool({ active }: { active: boolean }) {
         if (!request.signal.aborted) setError(err.message)
       })
     return () => request.abort()
-  }, [active, attempt, tools])
+  }, [active, attempt, tools, library])
   const visible = (tools ?? []).filter(
     (t) =>
       (!group || t.group === group) &&
@@ -316,7 +348,7 @@ export function DeveloperTool({ active }: { active: boolean }) {
         </button>
       </>
     )
-  if (!tools) return <p role="status">Loading developer tools…</p>
+  if (!tools) return <p role="status">Loading tools…</p>
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -350,10 +382,10 @@ export function DeveloperTool({ active }: { active: boolean }) {
       {tool ? (
         <>
           <label className="block text-sm font-medium">
-            Developer tool
+            {library === 'developer' ? 'Developer tool' : 'Tool'}
             <select
               className={FIELD + ' mt-1 block w-full'}
-              aria-label="Developer tool"
+              aria-label={library === 'developer' ? 'Developer tool' : 'Tool'}
               value={tool.id}
               onChange={(e) => setSelected(e.target.value)}
             >
@@ -365,7 +397,11 @@ export function DeveloperTool({ active }: { active: boolean }) {
             </select>
           </label>
           {tool.hint && <p className="text-sm text-zinc-600 dark:text-zinc-400">{tool.hint}</p>}
-          {renderPanel ? renderPanel(active) : <ToolForm key={tool.id} tool={tool} active={active} />}
+          {renderPanel ? (
+            renderPanel(active)
+          ) : (
+            <ToolForm key={tool.id} tool={tool} active={active} library={library} />
+          )}
         </>
       ) : (
         <p role="status">No matching tools.</p>

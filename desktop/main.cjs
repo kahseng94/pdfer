@@ -86,11 +86,16 @@ async function launch(options = {}) {
   }
   autoUpdater.on('error', () => { if (installRequested && quitting) reportInstallFailure() })
   protocol.handle('pdfer', createHandler(options.frontendRoot || (app.isPackaged ? path.join(resources, 'frontend') : path.join(root, 'frontend/dist')), backend))
+  const { createCaptureAccess } = require('./capture-access.cjs')
+  const captureAccess = createCaptureAccess()
   const appPermissions = new Set(['clipboard-sanitized-write', 'fullscreen'])
-  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
-    callback(appPermissions.has(permission) && isAppURL(contents.getURL()))
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback((appPermissions.has(permission) && isAppURL(contents.getURL())) ||
+      (contents === window?.webContents && captureAccess.allows(contents, permission, details)))
   })
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) => appPermissions.has(permission) && isAppURL(origin))
+  session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) =>
+    (appPermissions.has(permission) && isAppURL(origin)) ||
+    (contents === window?.webContents && isAppURL(origin) && captureAccess.allows(contents, permission, details)))
   // Only the packaged UI and its local data can be requested by the renderer.
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: !(isAppURL(details.url) || details.url.startsWith('blob:pdfer://app/') || details.url.startsWith('data:')) })
@@ -126,6 +131,13 @@ async function launch(options = {}) {
     else installRequested = false
   })
   const trusted = (event) => event.sender === contents && event.senderFrame === contents.mainFrame && isAppURL(event.senderFrame.url)
+  ipcMain.handle('capture:authorize', (event, kinds) => {
+    if (!trusted(event)) throw new Error('Start capture in the main pdfer window.')
+    return captureAccess.authorize(contents, kinds)
+  })
+  ipcMain.on('capture:release', (event, id) => { if (trusted(event)) captureAccess.release(contents, id) })
+  contents.on('did-navigate', () => captureAccess.clear(contents))
+  contents.once('destroyed', () => captureAccess.clear(contents))
   const handle = (name, action) => ipcMain.handle(name, (event) => {
     if (!trusted(event)) throw new Error('This action is only available in pdfer.')
     return action()
