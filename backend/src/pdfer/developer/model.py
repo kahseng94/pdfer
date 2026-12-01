@@ -1,4 +1,5 @@
 """Form definitions and response values shared by the developer tools."""
+
 import base64
 import json
 import math
@@ -14,6 +15,7 @@ def pretty(value):
 def parse_json(text):
     def invalid(value):
         raise ValueError(f"{value} is not a JSON number.")
+
     try:
         return json.loads(text, parse_constant=invalid)
     except json.JSONDecodeError as exc:
@@ -21,8 +23,15 @@ def parse_json(text):
 
 
 def field_spec(key, label, kind="text", default="", *, options=(), accept="", hint=""):
-    return {"key": key, "label": label, "kind": kind, "default": str(default),
-            "options": list(options), "accept": accept, "hint": hint}
+    return {
+        "key": key,
+        "label": label,
+        "kind": kind,
+        "default": str(default),
+        "options": list(options),
+        "accept": accept,
+        "hint": hint,
+    }
 
 
 def area(label="Input", default="", key="input"):
@@ -92,8 +101,16 @@ class Tool:
     refresh: int = 0
 
     def describe(self, group):
-        return {"id": self.slug, "name": self.name, "group": group, "fields": self.fields,
-                "action": self.action, "hint": self.hint, "live": self.live, "refresh": self.refresh}
+        return {
+            "id": self.slug,
+            "name": self.name,
+            "group": group,
+            "fields": self.fields,
+            "action": self.action,
+            "hint": self.hint,
+            "live": self.live,
+            "refresh": self.refresh,
+        }
 
     def inputs(self, values, files=()):
         merged = {f["key"]: f["default"] for f in self.fields}
@@ -101,9 +118,9 @@ class Tool:
             if f["key"] in values:
                 value = values[f["key"]]
                 if not isinstance(value, str):
-                    raise ValueError(f'Enter text for {f["label"]}.')
+                    raise ValueError(f"Enter text for {f['label']}.")
                 if f["kind"] == "select" and value not in f["options"]:
-                    raise ValueError(f'Choose a listed option for {f["label"]}.')
+                    raise ValueError(f"Choose a listed option for {f['label']}.")
                 merged[f["key"]] = value
         return Inputs(merged, list(files))
 

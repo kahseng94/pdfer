@@ -1,4 +1,5 @@
 """Discover the tool groups present in this checkout."""
+
 import importlib
 import json
 import pkgutil
@@ -36,8 +37,9 @@ def list_tools():
 
 
 @router.post("/{slug}")
-def run_tool(slug: str, values: Annotated[str, Form()] = "{}",
-             files: Annotated[list[UploadFile] | None, File()] = None):
+def run_tool(
+    slug: str, values: Annotated[str, Form()] = "{}", files: Annotated[list[UploadFile] | None, File()] = None
+):
     if slug not in catalog():
         raise HTTPException(404, "This developer tool is unavailable.")
     _, tool = catalog()[slug]
@@ -56,7 +58,9 @@ def run_tool(slug: str, values: Annotated[str, Form()] = "{}",
             remaining -= len(data)
             if remaining < 0:
                 raise HTTPException(413, "Choose files totaling at most 64 MiB.")
-            uploads.append(FileInput(item.filename or "input", data, item.content_type or "application/octet-stream"))
+            uploads.append(
+                FileInput(item.filename or "input", data, item.content_type or "application/octet-stream")
+            )
         answer = tool.run(tool.inputs(raw, uploads))
         headers = {"Cache-Control": "no-store"}
         if isinstance(answer, Download):
