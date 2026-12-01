@@ -91,10 +91,17 @@ export function writeBookmarks(file: File, entries: readonly BookmarkEntry[], si
   const body = pdfBody(file); body.append('entries', JSON.stringify(entries))
   return post('/api/bookmarks', body, 'bookmarks.pdf', pdfPassword(file), signal)
 }
-export async function rebuildRedactedPdf(source: File, pages: File[], sizes: PdfSize[], signal?: AbortSignal): Promise<File> {
+export function addPdfMarkup(file: File, marks: readonly import('./pdfRegions').PdfMark[], signal: AbortSignal) {
+  const body = pdfBody(file)
+  body.set('marks', JSON.stringify(marks))
+  return post('/api/pdf/markup', body, 'annotated.pdf', pdfPassword(file), signal)
+}
+
+export async function rebuildRedactedPdf(source: File, pages: File[], sizes: PdfSize[], signal?: AbortSignal, marked?: number[]): Promise<File> {
   const body = new FormData()
   for (const page of pages) body.append('pages', page)
   body.append('sizes', JSON.stringify(sizes))
+  if (marked) { body.append('source', source); body.append('marked', JSON.stringify(marked)) }
   const password = pdfPassword(source)
   if (password) body.append('password', password)
   const output = await post('/api/redact', body, 'redacted.pdf', password, signal)
@@ -166,11 +173,12 @@ export function unlockPdf(file: File): Promise<File> {
   return post('/api/unlock', pdfBody(file), 'unlocked.pdf')
 }
 
-export function setPdfPermissions(file: File, ownerPassword: string, permissions: PdfPermissions): Promise<File> {
+export function setPdfPermissions(file: File, ownerPassword: string, permissions: PdfPermissions, openingPassword = ''): Promise<File> {
   const body = pdfBody(file)
   body.append('owner_password', ownerPassword)
+  if (openingPassword) body.append('opening_password', openingPassword)
   for (const [key, allowed] of Object.entries(permissions)) body.append(key, String(allowed))
-  return post('/api/permissions', body, 'restricted.pdf')
+  return post('/api/permissions', body, 'restricted.pdf', openingPassword)
 }
 
 export const inspectDocument = (file: File, signal?: AbortSignal) => inspectPdf<PdfInspection>('/api/inspect', file, signal)

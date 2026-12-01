@@ -46,6 +46,8 @@ function InspectionReport({ data }: { data: PdfInspection }) {
       <p className="my-2 text-sm text-zinc-500">Page resources include images, fonts and nested drawings. Shared resources appear on each referring page and count once in the file total. Inline images contribute to their containing stream.</p>
       <DataTable title="Page streams" headings={['Page', 'Drawing bytes', 'Bytes with resources']} rows={data.pages.map((row) => [row.page, row.bytes.toLocaleString(), row.withResources.toLocaleString()])} />
     </details>
+    <DataTable title="Attachments" headings={['Filename', 'Location', 'Type', 'Size']} rows={(data.attachments ?? []).map((item) => [item.name, item.page ? `Page ${item.page}` : 'Document', item.mimeType ?? 'Unspecified', item.size === null ? 'Unknown' : formatSize(item.size)])} />
+    <DataTable title="Page dimensions and original boxes" headings={['Page', 'Paper', 'Physical dimensions (pt)', 'Orientation', 'Rotation', 'User unit', 'Page boxes (source coordinates)']} rows={(data.dimensions ?? []).map((p) => [p.page, p.paper, `${p.width.toFixed(2)} × ${p.height.toFixed(2)}`, p.orientation, `${p.rotation}°`, p.unit, <div key={p.page}>{Object.entries(p.boxes).map(([key, box]) => <div key={key}>{key} [{box.join(', ')}]{p.boxDefaults?.[key] && ` (defaults to ${p.boxDefaults[key]})`}</div>)}</div>])} />
     <DataTable title="Fonts" headings={['Font', 'Type', 'Embedding', 'First page']} rows={data.fonts.map((font) => [
       font.name, font.type, font.embedded ? 'Embedded' : 'Supplied by viewer', font.page,
     ])} />

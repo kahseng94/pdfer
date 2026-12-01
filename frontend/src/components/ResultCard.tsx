@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useContext, useEffect, type ReactNode } from 'react'
+import { PdfWorkspaceContext } from '../lib/pdfWorkspace'
 import { saveFile } from '../lib/api'
 import { useHandoff } from '../lib/handoff'
 import { formatSize } from '../lib/pdf'
@@ -25,7 +26,13 @@ export function ResultCard({
   downloadLabel?: string
 }) {
   const handoff = useHandoff()
-  const targets = handoff ? targetsFor(file, from) : []
+  const workspace = useContext(PdfWorkspaceContext)
+  useEffect(() => {
+    if (!workspace || file.type !== 'application/pdf') return
+    workspace.result(file, true)
+    return () => workspace.result(file, false)
+  }, [workspace, file])
+  const targets = handoff && !workspace ? targetsFor(file, from) : []
 
   return (
     <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
@@ -38,6 +45,7 @@ export function ResultCard({
           {children && <p>{children}</p>}
           {pdfPassword(file) && <p>Password protected</p>}
         </div>
+        {workspace && file.type === 'application/pdf' && <button type="button" className="shrink-0 font-medium text-rose-600" onClick={() => workspace.apply(file)}>Apply to working PDF</button>}
         <button
           type="button"
           onClick={() => saveFile(file)}

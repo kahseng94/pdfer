@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { organizePdf } from '../lib/api'
 import { pickFiles } from '../lib/files'
 import { useReceive } from '../lib/handoff'
+import { detectPageCrops } from '../lib/pdfAutoCrop'
+import { pagesIn, parseSpec } from '../lib/ranges'
 import { DEFAULT_ORGANIZE, EMPTY_CROP, POINTS_PER_MM, displayedSize, layoutProblem, pageLayout, type OrganizeItem, type OrganizeSettings, type PageSize } from '../lib/organize'
 import { pdfPassword } from '../lib/passwords'
 import { closePdf, formatSize, type PDFDocumentProxy } from '../lib/pdf'
@@ -28,9 +30,10 @@ function allPages(total: number): OrganizeItem[] {
   return Array.from({ length: total }, (_, i) => ({ id: crypto.randomUUID(), page: i + 1, rotation: 0 }))
 }
 
-export function OrganizeTool({ active = true }: { active?: boolean }) {
+export function OrganizeTool({ active = true, resize = false, crop = false }: { active?: boolean; resize?: boolean; crop?: boolean }) {
   const [file, setFile] = useState<File | null>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
+  const [removeSpec, setRemoveSpec] = useState('')
   const [items, setItems] = useState<OrganizeItem[]>([])
   const [sizes, setSizes] = useState<PageSize[]>([])
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -85,7 +88,8 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
     const next = allPages(total)
     setItems(next)
     setSelected(new Set(next.map((item) => item.id)))
-    setSettings(DEFAULT_ORGANIZE)
+    setSettings(resize || crop ? { ...DEFAULT_ORGANIZE, resizeEnabled: resize, cropEnabled: crop, autoCrop: crop } : DEFAULT_ORGANIZE)
+    setRemoveSpec('')
     setReferenceId('')
     setPage(1)
   }
@@ -155,6 +159,19 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
     setItems((previous) => previous.flatMap((entry) => entry.id === item.id ? [entry, copy] : [entry]))
     if (selected.has(item.id)) setSelected(new Set([...selected, copy.id]))
   }
+  function removeRange() {
+    const { ranges, invalid } = parseSpec(removeSpec, items.length)
+    const indices = pagesIn(ranges)
+    invalidate()
+    if (!indices.size || invalid.length || indices.size === items.length) {
+      setError(invalid.length ? `Invalid page ranges: ${invalid.join(', ')}` : 'Choose pages to remove and keep at least one page.')
+      return
+    }
+    const kept = items.filter((_, index) => !indices.has(index + 1))
+    setItems(kept)
+    setSelected(new Set(kept.filter((item) => selected.has(item.id)).map((item) => item.id)))
+    setRemoveSpec('')
+  }
   function remove(id: string) {
     invalidate()
     setItems((previous) => previous.filter((item) => item.id !== id))
@@ -174,7 +191,9 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
     setBusy(true)
     setPreviewed(false)
     try {
-      const output = await organizePdf(file, items, layout, controller.signal)
+      const supplied = layout && settings.cropEnabled && settings.autoCrop ? { ...layout, crops: await detectPageCrops(doc, items, layout.pages, controller.signal) } : layout
+      controller.signal.throwIfAborted()
+      const output = await organizePdf(file, items, supplied, controller.signal)
       if (controller.signal.aborted) return
       const loaded = await loader.load(output, 'preview')
       if (controller.signal.aborted || pending.current !== controller) { closePdf(loaded); return }
@@ -217,6 +236,7 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{count} {count === 1 ? 'page' : 'pages'} · drag to reorder</p>
           <div className="flex gap-4 text-sm">
+            {count > 1 && <button type="button" onClick={() => { invalidate(); setItems([...items].reverse()) }} className="text-rose-600 hover:underline">Reverse page order</button>}
             {count > 0 && <button type="button" onClick={() => rotate()} className="text-zinc-500 hover:underline">Rotate all</button>}
             {changed && <button type="button" onClick={() => { invalidate(); resetPages(total); setPreviewed(false) }} className="text-zinc-500 hover:underline">Reset all changes</button>}
           </div>
@@ -227,6 +247,10 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
             <button type="button" onClick={() => select(new Set(items.map((item) => item.id)))} className="text-rose-600 hover:underline dark:text-rose-400">Select all</button>
             <button type="button" onClick={() => select(new Set())} className="text-zinc-500 hover:underline">Clear selection</button>
           </div>
+        </div>
+        <div className="flex flex-wrap items-end gap-3 text-sm">
+          <label>Output pages to remove<input value={removeSpec} onChange={(event) => setRemoveSpec(event.target.value)} placeholder="2-4, 9" className={`${FIELD} block py-1 px-2`} /></label>
+          <button type="button" onClick={removeRange} disabled={!removeSpec.trim()} className="text-rose-600 disabled:text-zinc-400">Remove page ranges</button>
         </div>
         {count === 0 ? <p className="rounded-lg border border-dashed border-zinc-300 px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-700">Every page has been removed. Reset to bring them back.</p> :
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -241,7 +265,8 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
           <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={settings.cropEnabled} onChange={(e) => changeSettings({ cropEnabled: e.target.checked })} className="size-4 accent-rose-600" />Crop margins</label>
           {settings.cropEnabled && <>
             <p className="text-sm text-zinc-500">Trim from the edges as each page is displayed, after rotation. Cropping hides content outside the retained area; it does not permanently redact it.</p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!settings.autoCrop} onChange={(e) => changeSettings({ autoCrop: e.target.checked })} />Automatically detect white margins on each selected page</label>
+            {!settings.autoCrop && <><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {(['top', 'right', 'bottom', 'left'] as const).map((edge) => <DimensionField key={edge} label={`${edge[0].toUpperCase()}${edge.slice(1)} margin (mm)`} value={settings.crop[edge]} min={0}
                 onChange={(value) => changeSettings({ crop: { ...settings.crop, [edge]: value } })} />)}
             </div>
@@ -258,6 +283,7 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
               <p className="text-sm text-zinc-500">Source size: {(referenceSize.width / POINTS_PER_MM).toFixed(1)} × {(referenceSize.height / POINTS_PER_MM).toFixed(1)} mm</p>
               <PdfCropEditor doc={doc} page={reference.page} rotation={reference.rotation} size={{ width: referenceSize.width / POINTS_PER_MM, height: referenceSize.height / POINTS_PER_MM }} crop={settings.crop} disabled={busy} onChange={(crop) => changeSettings({ crop })} />
             </>}
+            </>}
           </>}
         </div>
         <div className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -265,7 +291,7 @@ export function OrganizeTool({ active = true }: { active?: boolean }) {
           {settings.resizeEnabled && <>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm">Paper size<select aria-label="Paper size" value={settings.paper} onChange={(e) => changeSettings({ paper: e.target.value as OrganizeSettings['paper'] })} className={`${FIELD} block w-full py-2`}>
-                <option value="a4">A4 (210 × 297 mm)</option><option value="letter">Letter (215.9 × 279.4 mm)</option><option value="custom">Custom size</option>
+                <option value="a3">A3 (297 × 420 mm)</option><option value="a4">A4 (210 × 297 mm)</option><option value="a5">A5 (148 × 210 mm)</option><option value="legal">Legal (215.9 × 355.6 mm)</option><option value="letter">Letter (215.9 × 279.4 mm)</option><option value="custom">Custom size</option>
               </select></label>
               {settings.paper !== 'custom' && <label className="space-y-1 text-sm">Orientation<select aria-label="Orientation" value={settings.orientation} onChange={(e) => changeSettings({ orientation: e.target.value as OrganizeSettings['orientation'] })} className={`${FIELD} block w-full py-2`}>
                 <option value="portrait">Portrait</option><option value="landscape">Landscape</option>

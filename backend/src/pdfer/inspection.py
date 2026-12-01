@@ -7,7 +7,7 @@ from zipfile import ZipFile
 import pikepdf
 from PIL import Image
 
-from pdfer import core
+from pdfer import attachments, core
 
 
 def _streams(value):
@@ -84,6 +84,29 @@ def _font(font, name, font_streams):
     }
 
 
+def _dimensions(page, number):
+    unit = core._region_unit(page)
+    _, width, height = core._display_frame(page)
+    width, height = width * unit, height * unit
+    papers = {"A3": (841.89, 1190.55), "A4": (595.28, 841.89), "A5": (419.53, 595.28),
+              "Letter": (612, 792), "Legal": (612, 1008), "Tabloid": (792, 1224)}
+    short, long = sorted((width, height))
+    paper = next((name for name, (w, h) in papers.items() if abs(short - w) <= 2 and abs(long - h) <= 2), "Custom")
+    boxes = {key: [float(value) for value in getattr(page, key.lower())] for key in ("MediaBox", "CropBox", "TrimBox", "BleedBox", "ArtBox")}
+    defaults = {key: ("MediaBox" if key == "CropBox" else "CropBox") for key in ("CropBox", "TrimBox", "BleedBox", "ArtBox") if f"/{key}" not in page.obj}
+    # CropBox can be inherited from the page tree, unlike TrimBox, BleedBox and ArtBox.
+    if "CropBox" in defaults:
+        parent, seen = page.obj.get("/Parent"), set()
+        while isinstance(parent, pikepdf.Dictionary) and parent.objgen not in seen:
+            seen.add(parent.objgen)
+            if "/CropBox" in parent:
+                del defaults["CropBox"]
+                break
+            parent = parent.get("/Parent")
+    return {"page": number, "width": width, "height": height, "paper": paper, "rotation": page.rotation, "unit": unit, "boxDefaults": defaults,
+            "orientation": "Square" if abs(width - height) < 0.01 else "Landscape" if width > height else "Portrait", "boxes": boxes}
+
+
 def _inspect(pdf: pikepdf.Pdf, file_size: int) -> dict:
     fonts, page_streams, font_streams = {}, set(), set()
     streams = [obj for obj in pdf.objects if isinstance(obj, pikepdf.Stream)]
@@ -157,7 +180,8 @@ def _inspect(pdf: pikepdf.Pdf, file_size: int) -> dict:
         "fileSize": file_size, "sizes": dict(sizes.most_common()), "pages": page_sizes,
         "fonts": sorted(fonts.values(), key=lambda font: (font["name"], font["page"])),
         "images": images, "colors": dict(color_spaces.most_common()), "declaredColors": sorted(declared_spaces),
-        "annotations": dict(annotations.most_common()),
+        "annotations": dict(annotations.most_common()), "attachments": attachments.inventory(pdf),
+        "dimensions": [_dimensions(page, n) for n, page in enumerate(pdf.pages, 1)],
     }
 
 

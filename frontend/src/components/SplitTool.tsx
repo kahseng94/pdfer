@@ -13,20 +13,23 @@ import { PageThumbnail } from './PageThumbnail'
 import { ResultCard } from './ResultCard'
 import { Button, DropOverlay, ErrorMessage } from './ui'
 
-const MODES: { value: SplitMode; label: string; hint: string }[] = [
+type SplitChoice = SplitMode | 'groups'
+const MODES: { value: SplitChoice; label: string; hint: string }[] = [
   { value: 'ranges', label: 'Split by ranges', hint: 'One PDF per range' },
+  { value: 'groups', label: 'Every N pages', hint: 'One PDF per group' },
   { value: 'each', label: 'Every page', hint: 'One PDF per page' },
   { value: 'extract', label: 'Extract pages', hint: 'Chosen pages in one PDF' },
 ]
 
-export function SplitTool({ active = true }: { active?: boolean }) {
+export function SplitTool({ active = true, initialMode = 'ranges' }: { active?: boolean; initialMode?: SplitChoice }) {
   const [file, setFile] = useState<File | null>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
-  const [mode, setMode] = useState<SplitMode>('ranges')
+  const [mode, setMode] = useState<SplitChoice>(initialMode)
+  const [groupSize, setGroupSize] = useState(2)
   const [spec, setSpec] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const result = useResult<File>([file, mode, spec])
+  const result = useResult<File>([file, mode, spec, groupSize])
   const loader = usePdfLoader()
   const opening = useRef(0)
 
@@ -69,13 +72,15 @@ export function SplitTool({ active = true }: { active?: boolean }) {
     })
   }
 
+  const validGroup = Number.isSafeInteger(groupSize) && groupSize >= 1
+  const groups = validGroup ? Array.from({ length: Math.ceil(total / groupSize) }, (_, i) => `${i * groupSize + 1}-${Math.min(total, (i + 1) * groupSize)}`).join(',') : ''
   async function run() {
     if (!file) return
     setBusy(true)
     setError(null)
     const finish = result.begin()
     try {
-      finish(await splitPdf(file, mode, spec))
+      finish(await splitPdf(file, mode === 'groups' ? 'ranges' : mode, mode === 'groups' ? groups : spec))
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -101,10 +106,11 @@ export function SplitTool({ active = true }: { active?: boolean }) {
     )
   }
 
-  const picking = mode !== 'each'
+  const picking = mode !== 'each' && mode !== 'groups'
   const extractCount = ranges.reduce((n, [start, end]) => n + end - start + 1, 0)
   let action: string
-  if (mode === 'each') action = `Split into ${total} ${total === 1 ? 'file' : 'files'}`
+  if (mode === 'groups') action = validGroup ? `Split into ${Math.ceil(total / groupSize)} groups` : 'Choose a group size'
+  else if (mode === 'each') action = `Split into ${total} ${total === 1 ? 'file' : 'files'}`
   else if (ranges.length === 0) action = 'Choose pages first'
   else if (mode === 'ranges') action = `Split into ${ranges.length} ${ranges.length === 1 ? 'file' : 'files'}`
   else action = `Extract ${extractCount} ${extractCount === 1 ? 'page' : 'pages'}`
@@ -158,6 +164,8 @@ export function SplitTool({ active = true }: { active?: boolean }) {
             </div>
           </fieldset>
 
+          {mode === 'groups' && <label className="block text-sm">Pages per group <input type="number" min={1} step={1} value={Number.isFinite(groupSize) ? groupSize : ''} onChange={(e) => setGroupSize(e.target.valueAsNumber)} className="rounded border px-2 py-1" /></label>}
+          {mode === 'extract' && <div className="flex gap-4 text-sm">{['Odd', 'Even'].map((parity, index) => <button key={parity} type="button" className="text-rose-600" onClick={() => setSpec(toSpec(Array.from({ length: total }, (_, i) => i + 1).filter((n) => n % 2 === 1 - index)))}>Select {parity.toLowerCase()} pages</button>)}</div>}
           {picking && (
             <div>
               <label htmlFor="pages" className="block text-sm font-medium text-zinc-800 dark:text-zinc-200">
@@ -221,7 +229,7 @@ export function SplitTool({ active = true }: { active?: boolean }) {
       {doc && (
         <div className="tool-actions space-y-2">
           {result.value && <ResultCard file={result.value} from="split" onDismiss={result.clear} />}
-          <Button onClick={run} disabled={busy || (picking && (ranges.length === 0 || invalid.length > 0))}>
+          <Button onClick={run} disabled={busy || (mode === 'groups' && !validGroup) || (picking && (ranges.length === 0 || invalid.length > 0))}>
             {busy ? 'Working…' : action}
           </Button>
         </div>

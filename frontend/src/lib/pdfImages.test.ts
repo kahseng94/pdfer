@@ -5,6 +5,7 @@ import { exportPages, pageImageName, pdfToImages } from './pdfImages'
 
 // A complete 1 × 1 PNG. Mock canvas encoding, but exercise the real ZIP writer.
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII='), (c) => c.charCodeAt(0))
+const WEBP = Uint8Array.from(atob('UklGRhoAAABXRUJQVlA4TA4AAAAvAAAAAAcQEf0PRET/Aw=='), (c) => c.charCodeAt(0))
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9])
 
 afterEach(() => vi.unstubAllGlobals())
@@ -15,7 +16,7 @@ function fixture() {
     createElement: vi.fn(() => {
       const canvas = {
         width: 0, height: 0,
-        toBlob: vi.fn((callback: (blob: Blob | null) => void, type: string) => callback(new Blob([type === 'image/png' ? PNG : JPEG], { type }))),
+        toBlob: vi.fn((callback: (blob: Blob | null) => void, type: string) => callback(new Blob([type === 'image/webp' ? WEBP : type === 'image/png' ? PNG : JPEG], { type }))),
       }
       canvases.push(canvas)
       return canvas
@@ -52,6 +53,18 @@ describe('page selection for image export', () => {
 })
 
 describe('pdfToImages', () => {
+  it('downloads a single WebP directly at a custom DPI and bundles multiple WebPs without modifying their bytes', async () => {
+    const { doc, options, rendered } = fixture()
+    const single = await pdfToImages(doc, { ...options, format: 'webp', dpi: 111, spec: '2' })
+    expect(single.name).toBe('Résumé_page-2.webp')
+    expect(single.type).toBe('image/webp')
+    expect(new Uint8Array(await single.arrayBuffer())).toEqual(WEBP)
+    expect(rendered[0].width).toBe(Math.round(612 * 111 / 72))
+    const multi = await pdfToImages(doc, { ...options, format: 'webp', dpi: 111, spec: '2-3' })
+    const entries = unzipSync(new Uint8Array(await multi.arrayBuffer()))
+    expect(Object.keys(entries)).toEqual(['Résumé_page-2.webp', 'Résumé_page-3.webp'])
+    expect(entries['Résumé_page-3.webp']).toEqual(WEBP)
+  })
   it('produces a readable ZIP with each selected PNG once and the requested pixel dimensions', async () => {
     const { doc, options, getPage, rendered, canvases } = fixture()
     const progress = vi.fn()

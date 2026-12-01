@@ -1,6 +1,8 @@
 export type PdfPermissions = { printing: boolean; copying: boolean; editing: boolean }
 
 export type PdfInspection = {
+  attachments?: import('./hiddenData').Attachment[]
+  dimensions?: { page: number; width: number; height: number; paper: string; rotation: number; unit: number; orientation: string; boxes: Record<string, number[]>; boxDefaults?: Record<string, string> }[]
   headerVersion: string
   catalogVersion: string | null
   encrypted: boolean

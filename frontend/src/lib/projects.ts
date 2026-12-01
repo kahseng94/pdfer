@@ -14,7 +14,7 @@ export type ProjectStates = {
   signatures: { elements: SignaturePlacement[]; page: number; assetId: string | null }
   forms: { values: Record<string, FormValue>; flatten: boolean; page: number }
   'form-builder': { items: BuilderItem[]; tool: BuilderTool; page: number }
-  redact: { areas: Redaction[]; dpi: number; page: number }
+  redact: { areas: Redaction[]; dpi: number; page: number; flattenAll?: boolean }
   bookmarks: { entries: BookmarkEntry[]; page: number; original: boolean }
   metadata: { changes: MetadataChanges; clearAll: boolean; page: number }
   stamps: { spec: string; numbersOn: boolean; watermarkOn: boolean; numbers: NumberSettings; watermark: WatermarkSettings; imageOn: boolean; image: ImageWatermarkSettings; imageFile: File | null; page: number }
@@ -129,7 +129,7 @@ function documentState(tool: unknown, state: Record<string, unknown>): boolean {
           && draftNumbers(item, ['x', 'y', 'width', 'height']) && ['name', 'label', 'option'].every((key) => typeof item[key] === 'string')
           && ['required', 'multiline', 'editable'].every((key) => typeof item[key] === 'boolean') && strings(item.options)
           && (item.maxLength === null || typeof item.maxLength === 'number'))
-    case 'redact': return [72, 150, 300].includes(state.dpi as number) && uniqueItems(state.areas)
+    case 'redact': return (state.flattenAll === undefined || typeof state.flattenAll === 'boolean') && [72, 150, 300].includes(state.dpi as number) && uniqueItems(state.areas)
       && state.areas.every((area) => pageNumber(area.page) && draftNumbers(area, ['x', 'y', 'width', 'height']))
     case 'bookmarks': return typeof state.original === 'boolean' && uniqueItems(state.entries)
       && state.entries.every((entry) => typeof entry.title === 'string' && (entry.sourceId === null || typeof entry.sourceId === 'string')
@@ -197,7 +197,7 @@ export function validateProject(value: unknown): asserts value is ProjectContent
     if (!object(settings) || typeof settings.cropEnabled !== 'boolean' || typeof settings.resizeEnabled !== 'boolean'
       || (settings.paddingEnabled !== undefined && typeof settings.paddingEnabled !== 'boolean')
       || (settings.padding !== undefined && (!object(settings.padding) || !draftNumbers(settings.padding, ['top', 'right', 'bottom', 'left'])))
-      || !['a4', 'letter', 'custom'].includes(settings.paper as string) || !['portrait', 'landscape'].includes(settings.orientation as string)
+      || !['a3', 'a4', 'a5', 'letter', 'legal', 'custom'].includes(settings.paper as string) || !['portrait', 'landscape'].includes(settings.orientation as string)
       || typeof settings.width !== 'number' || typeof settings.height !== 'number' || !object(settings.crop)
       || !['top', 'right', 'bottom', 'left'].every((key) => typeof (settings.crop as Record<string, unknown>)[key] === 'number')) throw new Error(FORMAT_ERROR)
   } else if (!documentState(value.tool, state)) throw new Error(FORMAT_ERROR)

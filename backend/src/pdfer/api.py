@@ -238,8 +238,16 @@ def verify_signatures(file: UploadFile, password: Annotated[str, Form()] = "") -
     return JSONResponse(_certsign().verify(file.file.read(), file.filename or "document.pdf", password), headers={"Cache-Control": "no-store"})
 
 
+@app.post("/api/pdf/markup")
+def pdf_markup(file: UploadFile, marks: Annotated[str, Form()], password: Annotated[str, Form()] = "") -> Response:
+    from pdfer.markup import annotate
+    name = file.filename or "document.pdf"
+    return _download(annotate(file.file.read(), name, password, marks), f"{_stem(name)}_annotated.pdf", "application/pdf")
+
+
 @app.post("/api/redact")
-def redact(pages: Annotated[list[UploadFile], File()], sizes: Annotated[str, Form()], password: Annotated[str, Form()] = "") -> Response:
+def redact(pages: Annotated[list[UploadFile], File()], sizes: Annotated[str, Form()], password: Annotated[str, Form()] = "",
+           source: UploadFile | None = None, marked: Annotated[str, Form()] = "") -> Response:
     if len(pages) > 1000:
         raise core.PdfToolError("Split documents longer than 1000 pages before redacting.")
     data = []
@@ -251,7 +259,13 @@ def redact(pages: Annotated[list[UploadFile], File()], sizes: Annotated[str, For
             raise core.PdfToolError("The rendered pages are too large. Use a lower resolution or split the PDF first.")
         total += len(image)
         data.append(image)
-    return _download(redactions.rebuild(data, sizes, password), "redacted.pdf", "application/pdf")
+    if source is not None or marked:
+        if source is None or not marked:
+            raise core.PdfToolError("Supply the source and marked page numbers for selective redaction.")
+        output = redactions.rebuild_selected(source.file.read(), data, sizes, marked, password)
+    else:
+        output = redactions.rebuild(data, sizes, password)
+    return _download(output, "redacted.pdf", "application/pdf")
 
 
 @app.get("/api/ocr/status")
@@ -341,9 +355,10 @@ def extract_images(file: UploadFile, password: Annotated[str, Form()] = "", imag
 
 @app.post("/api/permissions")
 def restrict_permissions(file: UploadFile, owner_password: Annotated[str, Form()], printing: Annotated[bool, Form()],
-                         copying: Annotated[bool, Form()], editing: Annotated[bool, Form()], password: Annotated[str, Form()] = "") -> Response:
+                         copying: Annotated[bool, Form()], editing: Annotated[bool, Form()], password: Annotated[str, Form()] = "",
+                         opening_password: Annotated[str, Form()] = "") -> Response:
     out = core.restrict_permissions(file.file.read(), owner_password, printing=printing, copying=copying, editing=editing,
-                                    name=file.filename or "document.pdf", password=password)
+                                    name=file.filename or "document.pdf", password=password, opening=opening_password)
     return _download(out, f"{_stem(file.filename)}_restricted.pdf", "application/pdf")
 
 

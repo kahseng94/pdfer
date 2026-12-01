@@ -17,7 +17,7 @@ export type TextChange = { removed: string; added: string }
 export type ComparisonPage = {
   page: number; status: 'unchanged' | 'changed' | 'added' | 'removed'
   original: Geometry | null; revised: Geometry | null; geometryChanged: boolean
-  regions: Region[]; groupedRegions: boolean; changedPixels: number; dpi: number
+  regions: Region[]; groupedRegions: boolean; changedPixels: number; samplePixels?: number; dpi: number
   textChanges: TextChange[]; coarseText: boolean; originalHasText: boolean; revisedHasText: boolean
   warnings: string[]
 }
@@ -280,7 +280,7 @@ export async function comparePdfs(original: PDFDocumentProxy, revised: PDFDocume
       const status = !a ? 'added' : !b ? 'removed' : geometryChanged || visual.regions.length || text.changes.length ? 'changed' : 'unchanged'
       pages.push({ page: number, status, original: ga, revised: gb, geometryChanged,
         ...visual, regions: visual.regions.map((r) => ({ x: r.x / size.scale, y: r.y / size.scale, width: r.width / size.scale, height: r.height / size.scale })),
-        dpi: size.scale * 72, textChanges: text.changes, coarseText: text.coarse,
+        samplePixels: size.width * size.height, dpi: size.scale * 72, textChanges: text.changes, coarseText: text.coarse,
         originalHasText: !!ta.text.trim(), revisedHasText: !!tb.text.trim(),
         warnings: [ta.warning && `Original: ${ta.warning}`, tb.warning && `Revised: ${tb.warning}`].filter((s): s is string => !!s) })
       onProgress?.({ completed: number, total, phase: `Compared page pair ${number}` })
@@ -311,10 +311,20 @@ export function differences(pages: ComparisonPage[]): Difference[] {
   })
 }
 
+export function changePercent(page: ComparisonPage): string {
+  if (page.status === 'added' || page.status === 'removed') return '100%'
+  const sample = page.samplePixels ?? (() => {
+    const size = pairSize(page.original, page.revised, page.dpi)
+    return size.width * size.height
+  })()
+  const percent = page.changedPixels * 100 / sample
+  return (percent > 0 && percent < 0.01 ? '<0.01' : Number(percent.toFixed(2)).toString()) + '%'
+}
+
 export function comparisonReport(original: string, revised: string, settings: CompareSettings, pages: ComparisonPage[]): string {
   return [`PDF comparison: ${original} → ${revised}`, `Pages paired by number; ${settings.dpi} DPI requested, ${settings.tolerance} noise tolerance.`,
     'Local visual and literal extracted-text comparison. No page alignment, OCR or semantic interpretation. Whitespace differences ignored.',
-    ...pages.flatMap((p) => [`\nPage ${p.page}: ${p.status}${p.warnings.length ? ' (text incomplete)' : ''}`, `Visual regions: ${p.regions.length}; effective DPI: ${p.dpi.toFixed(1)}`,
+    ...pages.flatMap((p) => [`\nPage ${p.page}: ${p.status}${p.warnings.length ? ' (text incomplete)' : ''}`, `Visual regions: ${p.regions.length}; changed pixels: ${changePercent(p)}; effective DPI: ${p.dpi.toFixed(1)}`,
       ...(p.geometryChanged ? [`Visible page size: ${p.original!.width.toFixed(1)} × ${p.original!.height.toFixed(1)} pt → ${p.revised!.width.toFixed(1)} × ${p.revised!.height.toFixed(1)} pt`] : []),
       ...p.warnings, ...(p.coarseText ? ['Long text replacement grouped into one block.'] : []),
       ...p.textChanges.flatMap((c) => [c.removed && `Removed: ${c.removed}`, c.added && `Added: ${c.added}`].filter(Boolean))])].join('\n') + '\n'

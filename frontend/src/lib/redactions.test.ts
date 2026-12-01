@@ -48,6 +48,19 @@ it('masks opaque whole pixels before encoding and rebuilds every page from raste
   expect(progress).toHaveBeenLastCalledWith({ completed: 2, total: 2, phase: 'build' })
 })
 
+it('rasterizes only marked pages on request and pairs the images with their actual source positions', async () => {
+  const { doc, getPage } = fixture()
+  const signal = new AbortController().signal
+  await renderRedactedPdf(doc, source, [{ ...areas[0], page: 2 }], sizes, 150, signal, undefined, false)
+  expect(getPage.mock.calls).toEqual([[2]])
+  const [sourceFile, images, physical, passedSignal, numbers] = rebuild.mock.calls[0]
+  expect(sourceFile).toBe(source)
+  expect(images.map((f) => f.name)).toEqual(['page-2.png'])
+  expect(physical).toEqual([sizes[1]])
+  expect(passedSignal).toBe(signal)
+  expect(numbers).toEqual([2])
+})
+
 it('cancels a rendering task and never sends partial pages to the backend', async () => {
   const { doc, page, canvases } = fixture()
   const controller = new AbortController()

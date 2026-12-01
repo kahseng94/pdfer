@@ -4,7 +4,7 @@ import { MAX_OFFICE_BYTES, OFFICE_FORMATS, type OfficeKind } from './office'
 import { MAX_CSV_BYTES, MAX_WORKBOOK_BYTES } from './spreadsheets'
 import { MAX_MARKDOWN_BYTES } from './markdown'
 
-export type FileKind = 'pdf' | 'image' | 'photo' | 'png' | 'jpg' | 'word' | 'excel' | 'powerpoint' | 'xlsx' | 'csv' | 'sheet' | 'markdown' | 'html' | 'compressible'
+export type FileKind = 'pdf' | 'image' | 'photo' | 'png' | 'jpg' | 'word' | 'excel' | 'powerpoint' | 'xlsx' | 'csv' | 'sheet' | 'markdown' | 'html' | 'text' | 'compressible'
 
 type KindSpec = {
   /** The `accept` attribute for a file input. */
@@ -59,6 +59,7 @@ function officeFormatHint(kind: OfficeKind) {
 }
 
 export const FILE_KINDS: Record<FileKind, KindSpec> = {
+  text: { accept: '.txt,text/plain', formatHint: 'Plain text (.txt)', one: 'a text file', many: 'text files', is: (file) => file.type === 'text/plain' || /\.txt$/i.test(file.name) },
   html: {
     accept: '.htm,.html,text/html', formatHint: 'HTML documents (.html, .htm)', one: 'an HTML document', many: 'HTML documents',
     is: (f) => f.type.split(';')[0] === 'text/html' || /\.html?$/i.test(f.name),

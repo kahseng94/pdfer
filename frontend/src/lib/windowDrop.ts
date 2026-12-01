@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { PdfWorkspaceContext } from './pdfWorkspace'
+import { useContext, useEffect, useRef, useState } from 'react'
 
 /** Whether a drag carries files, as opposed to text or links. */
 export function isFileDrag(types: readonly string[] | undefined): boolean {
@@ -11,6 +12,8 @@ export function isFileDrag(types: readonly string[] | undefined): boolean {
  * files are being dragged over the window, so the caller can show an overlay.
  */
 export function useWindowDrop(onFiles: (files: File[]) => void, enabled: boolean): boolean {
+  const studio = useContext(PdfWorkspaceContext)
+  const listening = enabled && !studio
   const [dragging, setDragging] = useState(false)
   // Always call the latest handler without re-subscribing on every render.
   const latest = useRef(onFiles)
@@ -19,7 +22,7 @@ export function useWindowDrop(onFiles: (files: File[]) => void, enabled: boolean
   })
 
   useEffect(() => {
-    if (!enabled) return
+    if (!listening) return
     // dragenter/dragleave fire for every element the cursor crosses, so count them.
     let depth = 0
 
@@ -56,7 +59,7 @@ export function useWindowDrop(onFiles: (files: File[]) => void, enabled: boolean
       window.removeEventListener('drop', onDrop)
       setDragging(false)
     }
-  }, [enabled])
+  }, [listening])
 
   return dragging
 }

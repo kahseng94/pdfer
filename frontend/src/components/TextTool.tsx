@@ -29,6 +29,7 @@ export function TextTool({ active = true }: { active?: boolean }) {
   const [options, setOptions] = useState<SearchOptions>(SEARCH_DEFAULTS)
   const [matchIndex, setMatchIndex] = useState<number | null>(0)
   const [page, setPage] = useState(1)
+  const [zoom, setZoom] = useState(1)
   const [view, setView] = useState<'pdf' | 'text'>('pdf')
   const [scope, setScope] = useState<TextScope>('all')
   const [spec, setSpec] = useState('')
@@ -234,7 +235,8 @@ export function TextTool({ active = true }: { active?: boolean }) {
             <button type="button" onClick={() => choosePage(pageNumber + 1)} disabled={pageNumber >= pages.length} className="text-rose-600 disabled:text-zinc-400">Next page</button>
           </div>
         </div>
-        {view === 'pdf' ? <TextPage doc={doc} page={currentPage} matches={pageMatches} current={current} /> : <PlainText page={currentPage} matches={pageMatches} current={current} />}
+        {view === 'pdf' && <label className="flex items-center gap-2 text-sm">Zoom<select value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className={FIELD}>{[0.5, 0.75, 1, 1.25, 1.5, 2, 3].map((n) => <option key={n} value={n}>{n === 1 ? 'Fit page' : `${n * 100}% of fit`}</option>)}</select></label>}
+        {view === 'pdf' ? <TextPage zoom={zoom} doc={doc} page={currentPage} matches={pageMatches} current={current} /> : <PlainText page={currentPage} matches={pageMatches} current={current} />}
         {!currentPage.text.trim() && <p className="text-sm text-zinc-500">Page {pageNumber} has no extractable text. It may be blank or need OCR.</p>}
       </div>}
 
