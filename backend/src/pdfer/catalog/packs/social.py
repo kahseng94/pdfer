@@ -7,7 +7,7 @@ import unicodedata
 
 import regex
 
-from pdfer.developer.model import Tool, area, choice, field_spec as field, table
+from pdfer.developer.model import Tool, area, choice, field_spec as field, table, upload
 
 GROUP = "Social"
 CAPTION = area("Text", "A morning on the coast.\n\n#FieldNotes #Travel")
@@ -264,7 +264,7 @@ COMPOSERS = {
     "profile-picture-maker": "Profile Picture Maker",
 }
 TOOLS = [
-    *(Tool(slug, name, None, [], "Compose image") for slug, name in COMPOSERS.items()),
+    *(Tool(slug, name, None, [upload("Optional photo", accept="image/*")], "Compose image") for slug, name in COMPOSERS.items()),
     Tool(
         "hashtag-formatter",
         "Hashtag Formatter",
