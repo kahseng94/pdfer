@@ -14,7 +14,7 @@ EXPECTED = set(
 color-blindness-simulator background-generator mesh-gradient-generator pattern-generator noise-texture-generator
 css-pattern-generator gradient-generator palette-generator css-shadow border-radius font-pairing font-inspector
 svg-inspector text-shadow-generator glassmorphism-generator neumorphism-generator neo-brutalism-generator
-css-button-generator css-blob-generator css-noise-generator
+css-button-generator css-blob-generator css-noise-generator svg-tools svg-to-png svg-optimizer type-scale spacing-calculator
 """.split()
 )
 
