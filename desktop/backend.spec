@@ -2,7 +2,7 @@
 import os
 import sys
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 root = Path(SPECPATH).parent
 sys.path.insert(0, str(root / "desktop"))
@@ -32,7 +32,7 @@ if os.name == "nt":
 a = Analysis([str(root / "desktop/backend_entry.py")], pathex=[str(root / "backend/src")],
              binaries=binaries, datas=datas,
              hiddenimports=["uvicorn.logging", "uvicorn.loops.asyncio", "uvicorn.protocols.http.h11_impl",
-                            "uvicorn.lifespan.on"],
+                            "uvicorn.lifespan.on"] + collect_submodules("pdfer.developer.packs"),
              excludes=["pytest", "pypdfium2", "tkinter"], noarchive=False)
 a.datas += [(str(Path(destination) / Path(source).name), source, "DATA") for source, destination in license_files(a.binaries)]
 pyz = PYZ(a.pure)

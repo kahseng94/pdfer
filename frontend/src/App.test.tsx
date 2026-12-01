@@ -14,6 +14,7 @@ vi.mock('./lib/useProject', async () => {
   const { createContext } = await import('react')
   return { ProjectContext: createContext(null), useProjectManager: () => null }
 })
+vi.mock('./components/DeveloperTool', () => ({ DeveloperTool: ({ active }: { active: boolean }) => <span data-active={active}>Developer tools</span> }))
 afterEach(() => { localStorage.clear(); vi.unstubAllGlobals() })
 
 it('mounts every registered tool and remembers Metadata across navigation', async () => {

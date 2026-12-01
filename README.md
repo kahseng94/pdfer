@@ -19,6 +19,12 @@ signing, local data, and the GitHub release workflow.
 - [uv](https://docs.astral.sh/uv/) for the backend (installs Python 3.14 for you if needed)
 - [LibreOffice](https://www.libreoffice.org/download/download-libreoffice/) with Writer, Calc and Impress for Office-to-PDF conversion (optional; PNG/JPG and other PDF tools do not need it)
 
+## Developer tools
+
+Open **Developer tools** in the sidebar and search by name or choose a category.
+Each tool shows its inputs and an explicit output or download. Text, keys and files
+stay on this computer. The HTTP client sends only the request you choose to send.
+
 ## Use it
 
 ```bash

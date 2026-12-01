@@ -13,6 +13,7 @@ const GROUPS = [
   group('Convert to PDF', 'word', 'excel', 'powerpoint', 'png', 'jpg', 'images'),
   group('Spreadsheets', 'pdf-tables', 'sheet-view', 'excel-csv', 'csv-excel'),
   group('Text', 'markdown'),
+  group('Developer', 'developer'),
   group('Photos', 'photo-resize', 'photo-crop', 'photo-rotate', 'photo-convert', 'photo-adjust', 'photo-info', 'photo'),
   group('Export & finish', 'compress', 'pdf-images', 'sanitize', 'passwords', 'workflows'),
 ]
@@ -58,6 +59,7 @@ const TOOL_PATHS: Record<ToolId, string> = {
   'photo-rotate': 'M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5M12 8v8m-3-3 3 3 3-3',
   'photo-convert': 'M3 4h10v10H3zM11 10h10v10H11zM7 20H4v-3M17 4h3v3',
   'photo-adjust': 'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4',
+  developer: 'm8 7-5 5 5 5m8-10 5 5-5 5m-3-14-2 18',
   'photo-info': 'M3 3h18v18H3zM12 11v5M12 8h.01',
   photo: 'M4 4h16v16H4zM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-5 13v-2a5 5 0 0 1 10 0v2',
 }
