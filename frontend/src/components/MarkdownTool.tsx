@@ -9,6 +9,7 @@ import {
 } from '../lib/markdown'
 import { useWindowDrop } from '../lib/windowDrop'
 import { Dropzone } from './Dropzone'
+import { localPictureKey, useDesktopPictures, webPicture } from '../developer/packs/parity-text/pictures'
 import { Button, DropOverlay, ErrorMessage, FIELD, IconButton } from './ui'
 
 type Doc = {
@@ -38,14 +39,29 @@ function restore(): Doc | null {
 }
 
 /** Write Markdown or open a .md file, with a formatted preview as you type. */
-export function MarkdownTool({ active = true }: { active?: boolean }) {
-  const [doc, setDoc] = useState<Doc | null>(restore)
+export function MarkdownTool({ active = true, catalogMode }: { active?: boolean; catalogMode?: 'split' | 'preview' }) {
+  const [doc, setDoc] = useState<Doc | null>(() => catalogMode ? null : restore())
   const [notice, setNotice] = useState<string | null>(() => (doc ? `Reopened ${doc.name} from your last session.` : null))
   const [error, setError] = useState<string | null>(null)
-  const [mode, setMode] = useState<MarkdownMode>(loadMode)
+  const [mode, setMode] = useState<MarkdownMode>(() => catalogMode ?? loadMode())
   // Something that would close the document, waiting for a decision about unsaved changes.
   const [pending, setPending] = useState<{ what: string; run: () => void } | null>(null)
   const [printing, setPrinting] = useState(0)
+  const [showImages, setShowImages] = useState(false)
+  const [attached, setAttached] = useState<File[]>([])
+  const [local, setLocal] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    const urls = new Map<string, string>(), owned: string[] = []
+    for (const file of attached) {
+      const url = URL.createObjectURL(file)
+      owned.push(url)
+      if (file.webkitRelativePath) urls.set(file.webkitRelativePath, url)
+      // Basenames resolve only when unambiguous.
+      urls.set(file.name, urls.has(file.name) ? '' : url)
+    }
+    setLocal(urls)
+    return () => { for (const url of owned) URL.revokeObjectURL(url) }
+  }, [attached])
   const editor = useRef<HTMLTextAreaElement>(null)
   const preview = useRef<HTMLDivElement>(null)
 
@@ -54,14 +70,23 @@ export function MarkdownTool({ active = true }: { active?: boolean }) {
   // Rendering waits while typing quickly, so long documents stay responsive.
   const shown = useDeferredValue(text)
   const open = doc !== null
-  const rendered = useMemo(() => (open ? renderMarkdown(shown) : null), [shown, open])
+  const plain = useMemo(() => (open ? renderMarkdown(shown) : null), [shown, open])
+  const enabled = active && showImages && open && (mode !== 'write' || !!printing)
+  const remote = useDesktopPictures(enabled, plain?.references ?? [])
+  const rendered = useMemo(() => !enabled ? plain : renderMarkdown(shown, (source) => {
+    const url = webPicture(source)
+    if (url) return window.pdferDesktop?.markdownPicture ? remote.urls.get(url) : url
+    const key = localPictureKey(source)
+    return local.get(key) || local.get(key.split('/').pop() ?? '') || undefined
+  }), [shown, plain, enabled, remote.urls, local])
   const markers = useMemo(() => taskMarkers(shown), [shown])
 
   // Keep the document between sessions, in this browser only.
   useEffect(() => {
+    if (catalogMode) return
     const timer = setTimeout(() => saveDraft(doc && { name: doc.name, text: doc.text, edited: doc.saved !== doc.text, crlf: doc.crlf }), 300)
     return () => clearTimeout(timer)
-  }, [doc])
+  }, [doc, catalogMode])
 
   useEffect(() => {
     if (!printing) return
@@ -89,6 +114,8 @@ export function MarkdownTool({ active = true }: { active?: boolean }) {
     setPending(null)
     setError(null)
     setDoc(next)
+    setShowImages(false)
+    setAttached([])
   }
 
   async function read(file: File) {
@@ -114,7 +141,7 @@ export function MarkdownTool({ active = true }: { active?: boolean }) {
     guard(`open ${wanted[0].name}`, () => void read(wanted[0]))
   }
   const dragging = useWindowDrop(take, active)
-  useReceive('markdown', take)
+  useReceive('markdown', files => { if (!catalogMode) take(files) })
 
   function startNew() {
     guard('start a new document', () => {
@@ -127,7 +154,7 @@ export function MarkdownTool({ active = true }: { active?: boolean }) {
 
   function choose(next: MarkdownMode) {
     setMode(next)
-    saveMode(next)
+    if (!catalogMode) saveMode(next)
   }
 
   function setText(next: string) {
@@ -290,6 +317,11 @@ export function MarkdownTool({ active = true }: { active?: boolean }) {
       </div>
     </div>
     {confirm}
+    {plain && plain.images > 0 && <div className="flex flex-wrap items-center gap-3 text-sm">
+      <label className="flex items-center gap-2"><input type="checkbox" checked={showImages} onChange={e => setShowImages(e.target.checked)} />Show referenced images</label>
+      {showImages && <><span className="text-zinc-500">Web pictures load from their image hosts.</span><label>Attach local pictures<input type="file" multiple accept="image/*" className="ml-2" onChange={e => setAttached(Array.from(e.target.files ?? []))} /></label></>}
+      {enabled && remote.failed > 0 && <span role="status">{remote.failed} web picture{remote.failed === 1 ? '' : 's'} could not be loaded.</span>}
+    </div>}
     {notice && <p role="status" className="text-sm text-zinc-500">{notice}</p>}
     {error && <ErrorMessage>{error}</ErrorMessage>}
 
@@ -308,7 +340,7 @@ export function MarkdownTool({ active = true }: { active?: boolean }) {
     </div>
     <p className="text-sm text-zinc-500">
       {`${(rendered?.words ?? 0).toLocaleString('en-US')} ${rendered?.words === 1 ? 'word' : 'words'} · ${lines.toLocaleString('en-US')} ${lines === 1 ? 'line' : 'lines'}`}
-      {rendered && rendered.images > 0 && ` · ${rendered.images === 1 ? '1 image is' : `${rendered.images} images are`} shown by description only; pdfer never loads pictures from the web or other files`}
+      {rendered && rendered.images > 0 && !showImages && ` · ${rendered.images === 1 ? '1 image is' : `${rendered.images} images are`} shown by description`}
     </p>
     {printing > 0 && rendered && createPortal(<div className="markdown-print-copy markdown-body" dangerouslySetInnerHTML={{ __html: rendered.html }} />, document.body)}
   </div>

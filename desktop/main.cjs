@@ -144,6 +144,17 @@ async function launch(options = {}) {
     if (!trusted(event)) throw new Error('This action is only available in pdfer.')
     return action()
   })
+  const { markdownImage } = require('./markdown-images.cjs')
+  const pictureRequests = new Map()
+  ipcMain.handle('markdown:picture', async (event, id, source) => {
+    if (!trusted(event) || typeof id !== 'string' || typeof source !== 'string' || pictureRequests.has(id)) throw new Error('Open a Markdown preview in pdfer.')
+    const controller = new AbortController()
+    pictureRequests.set(id, controller)
+    try { return await markdownImage(source, controller.signal) }
+    finally { pictureRequests.delete(id) }
+  })
+  ipcMain.on('markdown:cancel-picture', (event, id) => { if (trusted(event)) pictureRequests.get(id)?.abort() })
+  contents.once('destroyed', () => { for (const request of pictureRequests.values()) request.abort() })
   const { sendRequest } = require('./developer-http.cjs')
   let activeRequest
   ipcMain.handle('developer:http', async (event, id, spec) => {

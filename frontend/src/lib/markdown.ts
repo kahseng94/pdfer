@@ -1,4 +1,4 @@
-// Markdown for the editor: rendering that never reaches outside this computer, and the edits behind the toolbar.
+// Sanitized Markdown rendering and the edits behind the toolbar.
 
 import { micromark } from 'micromark'
 import { gfm, gfmHtml } from 'micromark-extension-gfm'
@@ -9,7 +9,8 @@ export type Rendered = {
   html: string
   /** Checkboxes in task lists, in document order. */
   tasks: number
-  /** Pictures replaced by their description, since nothing is loaded from the web or other files. */
+  /** Markdown image references, in document order. */
+  references: string[]
   images: number
   words: number
 }
@@ -24,11 +25,10 @@ export function slug(text: string): string {
  *
  * Raw HTML in the source is shown as text and links that could run code are
  * removed (micromark's defaults). On top of that, anchors become data
- * attributes so they can't clash with the app's own ids, pictures become their
- * description so the page never contacts other websites, and task checkboxes
- * can be ticked.
+ * attributes so they can't clash with the app's own ids. Pictures are described unless
+ * the caller supplies an approved source, and task checkboxes can be ticked.
  */
-export function renderMarkdown(source: string): Rendered {
+export function renderMarkdown(source: string, resolvePicture?: (reference: string) => string | undefined): Rendered {
   const template = document.createElement('template')
   template.innerHTML = micromark(source, { extensions: [gfm()], htmlExtensions: [gfmHtml()] })
   const root = template.content
@@ -57,9 +57,19 @@ export function renderMarkdown(source: string): Rendered {
     }
   }
   const images = [...root.querySelectorAll('img')]
+  const references = images.map(image => image.getAttribute('src') || '')
   for (const image of images) {
     const description = image.getAttribute('alt') || 'Image'
     const source = image.getAttribute('src')
+    const picture = source && resolvePicture?.(source)
+    if (picture) {
+      image.setAttribute('src', picture)
+      image.setAttribute('referrerpolicy', 'no-referrer')
+      image.setAttribute('loading', 'lazy')
+      image.setAttribute('decoding', 'async')
+      image.setAttribute('class', 'max-w-full h-auto')
+      continue
+    }
     const stand = document.createElement('span')
     stand.className = 'markdown-image'
     stand.setAttribute('role', 'img')
@@ -76,7 +86,7 @@ export function renderMarkdown(source: string): Rendered {
     box.setAttribute('aria-label', item ? `Done: ${item}` : 'Done')
   })
   const words = root.textContent?.match(/\S+/g)?.length ?? 0
-  return { html: template.innerHTML, tasks: boxes.length, images: images.length, words }
+  return { html: template.innerHTML, tasks: boxes.length, images: images.length, references, words }
 }
 
 const QUOTE = String.raw`(?:[ \t]*>[ \t]?)*`

@@ -20,9 +20,12 @@ def run(slug, text, **fields):
 
 def test_inventory():
     assert len(BY) == 27 and set(BY) == EXPECTED
+    browser = set("markdown-editor markdown-preview text-cleaner text-analyzer character-counter reading-time "
+                  "remove-duplicate-lines sort-lines remove-empty-lines extract-urls extract-emails extract-hashtags "
+                  "trim-whitespace strip-html-tags line-counter".split())
     assert {
         r["id"] for r in TestClient(app).get("/api/catalog/tools").json() if r["group"] == "Text"
-    } == EXPECTED
+    } == EXPECTED | browser
 
 
 @pytest.mark.parametrize("entry", TOOLS, ids=lambda t: t.slug)
