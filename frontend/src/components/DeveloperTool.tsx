@@ -208,19 +208,26 @@ function ToolForm({ tool, active }: { tool: DevTool; active: boolean }) {
             {f.label}
             {f.kind === 'textarea' ? (
               <textarea
+                aria-label={f.label}
                 className={css + ' min-h-24 font-mono'}
                 value={values[f.key]}
                 spellCheck={false}
                 onChange={(e) => change(e.target.value)}
               />
             ) : f.kind === 'select' ? (
-              <select className={css} value={values[f.key]} onChange={(e) => change(e.target.value)}>
+              <select
+                aria-label={f.label}
+                className={css}
+                value={values[f.key]}
+                onChange={(e) => change(e.target.value)}
+              >
                 {f.options.map((o) => (
                   <option key={o}>{o}</option>
                 ))}
               </select>
             ) : f.kind === 'file' || f.kind === 'files' ? (
               <input
+                aria-label={f.label}
                 type="file"
                 className={css}
                 multiple={f.kind === 'files'}
@@ -232,6 +239,7 @@ function ToolForm({ tool, active }: { tool: DevTool; active: boolean }) {
               />
             ) : (
               <input
+                aria-label={f.label}
                 className={css}
                 type={f.kind}
                 value={values[f.key]}
@@ -260,6 +268,12 @@ function ToolForm({ tool, active }: { tool: DevTool; active: boolean }) {
   )
 }
 
+const renderPanels = Object.fromEntries(
+  Object.entries(panels).map(([id, Component]) => [
+    id,
+    (active: boolean) => <Component key={id} active={active} />,
+  ]),
+)
 export function DeveloperTool({ active }: { active: boolean }) {
   const [tools, setTools] = useState<DevTool[] | null>(null)
   const [error, setError] = useState('')
@@ -287,7 +301,7 @@ export function DeveloperTool({ active }: { active: boolean }) {
       (t.name + ' ' + t.id).toLowerCase().includes(query.trim().toLowerCase()),
   )
   const tool = visible.find((t) => t.id === selected) ?? visible[0]
-  const Panel = tool && panels[tool.id]
+  const renderPanel = tool && renderPanels[tool.id]
   if (error)
     return (
       <>
@@ -311,6 +325,7 @@ export function DeveloperTool({ active }: { active: boolean }) {
           <input
             type="search"
             className={FIELD + ' mt-1 block w-full'}
+            aria-label="Search tools"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -319,6 +334,7 @@ export function DeveloperTool({ active }: { active: boolean }) {
           Category
           <select
             className={FIELD + ' mt-1 block w-full'}
+            aria-label="Category"
             value={group}
             onChange={(e) => setGroup(e.target.value)}
           >
@@ -337,6 +353,7 @@ export function DeveloperTool({ active }: { active: boolean }) {
             Developer tool
             <select
               className={FIELD + ' mt-1 block w-full'}
+              aria-label="Developer tool"
               value={tool.id}
               onChange={(e) => setSelected(e.target.value)}
             >
@@ -348,11 +365,7 @@ export function DeveloperTool({ active }: { active: boolean }) {
             </select>
           </label>
           {tool.hint && <p className="text-sm text-zinc-600 dark:text-zinc-400">{tool.hint}</p>}
-          {Panel ? (
-            <Panel key={tool.id} active={active} />
-          ) : (
-            <ToolForm key={tool.id} tool={tool} active={active} />
-          )}
+          {renderPanel ? renderPanel(active) : <ToolForm key={tool.id} tool={tool} active={active} />}
         </>
       ) : (
         <p role="status">No matching tools.</p>
