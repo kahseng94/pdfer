@@ -76,6 +76,13 @@ export function SearchDialog({ model, open, close }: { model: Model; open: Open;
       className="tool-dialog"
       ref={ref}
       aria-labelledby="search-title"
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          close()
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault()
         close()
