@@ -225,7 +225,60 @@ def split_thread(v):
     return {"text": "\n\n".join(pieces), **table(["Post", "Used", "Remaining", "Text"], checks)}
 
 
+def hashtags(v):
+    source = unicodedata.normalize("NFC", v.text())
+    separator = r"[\s,#;]+" if v.text("split") == "Each word" else r"[,#;\n]+"
+    unique = {}
+    for phrase in regex.split(separator, source):
+        words = regex.findall(r"[\p{L}\p{N}][\p{L}\p{M}\p{N}]*", phrase)
+        if not words:
+            continue
+        style = v.text("case")
+        if style == "CamelCase":
+            # Keep existing word boundaries in #FieldNotes while normalizing all-caps words.
+            words = [w[:1].upper() + (w[1:].lower() if w.isupper() else w[1:]) for w in words]
+        tag = "".join(words)
+        if style == "lowercase":
+            tag = tag.lower()
+        unique.setdefault(tag.casefold(), "#" + tag)
+    tags = (
+        sorted(unique.values(), key=str.casefold)
+        if v.text("order") == "Alphabetical"
+        else list(unique.values())
+    )
+    return " ".join(tags[: v.number("limit", 1, 10000, integer=True)])
+
+
+COMPOSERS = {
+    "og-image-maker": "Open Graph Image (1200×630)",
+    "social-image-maker": "Social Image Maker",
+    "social-image-resizer": "Social Image Resizer",
+    "instagram-post-image": "Instagram Post (1080×1080)",
+    "instagram-story-image": "Instagram Story (1080×1920)",
+    "x-post-image": "X / Twitter Post Image (1600×900)",
+    "x-header-image": "X / Twitter Header (1500×500)",
+    "linkedin-post-image": "LinkedIn Post (1200×627)",
+    "linkedin-banner-image": "LinkedIn Banner (1584×396)",
+    "youtube-thumbnail-image": "YouTube Thumbnail (1280×720)",
+    "youtube-banner-image": "YouTube Banner (2560×1440)",
+    "profile-picture-maker": "Profile Picture Maker",
+}
 TOOLS = [
+    *(Tool(slug, name, None, [], "Compose image") for slug, name in COMPOSERS.items()),
+    Tool(
+        "hashtag-formatter",
+        "Hashtag Formatter",
+        hashtags,
+        [
+            area("Phrases", "field notes, Pacific coast, morning light"),
+            choice("split", "Separate phrases by", ["Commas, lines or #", "Each word"]),
+            choice("case", "Letter case", ["CamelCase", "lowercase", "Keep original"]),
+            choice("order", "Order", ["As entered", "Alphabetical"]),
+            field("limit", "Maximum tags", "number", 30),
+        ],
+        "Format hashtags",
+        live=True,
+    ),
     Tool(
         "social-character-counter",
         "Social Character Counter",

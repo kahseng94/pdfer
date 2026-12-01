@@ -32,6 +32,22 @@ def test_caption_tags_and_reversible_blank_lines():
     )
 
 
+def test_hashtag_phrases_case_sort_and_limit():
+    assert (
+        run(
+            "hashtag-formatter",
+            input="pacific coast, Morning light; #PACIFICcoast\nCAFÉ",
+            order="Alphabetical",
+            limit="2",
+        )
+        == "#Café #MorningLight"
+    )
+    assert (
+        run("hashtag-formatter", input="Élan field #ÉLAN", split="Each word", case="lowercase")
+        == "#élan #field"
+    )
+
+
 def test_thread_budget_numbering_and_url_boundaries():
     text = ("Mañana on the coast 👩‍🚀. " * 65) + " https://example.test/a?b=1"
     result = run("thread-splitter", input=text, platform="Mastodon", limit="41", numbering="Prefix")
