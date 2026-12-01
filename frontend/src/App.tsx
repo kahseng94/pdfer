@@ -4,6 +4,7 @@ import { loadTool, saveTool } from './lib/lastTool'
 import { TOOL_IDS, type ToolId } from './lib/tools'
 import { CompressTool } from './components/CompressTool'
 import { EditTool } from './components/EditTool'
+import { DeveloperTool } from './components/DeveloperTool'
 import { SidebarToggle, ToolNavigation } from './components/ToolNavigation'
 import { loadSidebarHidden, saveSidebarHidden } from './lib/sidebarPreference'
 import { focusToolNavigation, TOOL_DETAILS } from './lib/toolNavigation'
@@ -181,6 +182,9 @@ export default function App() {
             </section>
             <section id="panel-csv-excel" role="tabpanel" aria-labelledby="tab-csv-excel" hidden={tool !== 'csv-excel'}>
               <CsvExcelTool active={tool === 'csv-excel'} />
+            </section>
+            <section id="panel-developer" role="tabpanel" aria-labelledby="tab-developer" hidden={tool !== 'developer'}>
+              <DeveloperTool active={tool === 'developer'} />
             </section>
             <section id="panel-markdown" role="tabpanel" aria-labelledby="tab-markdown" hidden={tool !== 'markdown'}>
               <MarkdownTool active={tool === 'markdown'} />

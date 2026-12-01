@@ -40,6 +40,7 @@ export const TOOL_DETAILS: Record<ToolId, { title: string; description: string }
   'photo-rotate': { title: 'Rotate & flip photos', description: 'Turn photos in quarter turns or mirror them, all at once.' },
   'photo-convert': { title: 'Convert images', description: 'Save photos as JPEG, PNG or WebP, choosing the quality and the colour behind transparency.' },
   'photo-adjust': { title: 'Adjust a photo', description: 'Change brightness, contrast, saturation and sharpness, or make a photo black and white.' },
+  developer: { title: 'Developer tools', description: 'Choose a tool to inspect, convert or generate data.' },
   'photo-info': { title: 'Photo details', description: 'See a photo’s camera, exposure and location data, and remove it before sharing.' },
   photo: { title: 'Passport photo', description: 'Crop and size a photo for a passport or visa.' },
 }

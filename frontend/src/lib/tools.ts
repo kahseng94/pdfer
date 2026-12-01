@@ -44,7 +44,8 @@ export const TOOLS = [
   { id: 'photo-adjust', label: 'Adjust photo', takes: 'photo' },
   { id: 'photo-info', label: 'Photo details', takes: 'photo' },
   { id: 'photo', label: 'Passport photo', takes: 'image' },
-] as const satisfies readonly { id: string; label: string; takes: FileKind }[]
+  { id: 'developer', label: 'Developer tools', takes: null },
+] as const satisfies readonly { id: string; label: string; takes: FileKind | null }[]
 
 export type Tool = (typeof TOOLS)[number]
 export type ToolId = Tool['id']
@@ -53,5 +54,5 @@ export const TOOL_IDS = TOOLS.map((t) => t.id)
 
 /** The tools other than `from` that take `file`, in tab order. */
 export function targetsFor(file: File, from: ToolId): Tool[] {
-  return TOOLS.filter((t) => t.id !== from && FILE_KINDS[t.takes].is(file))
+  return TOOLS.filter((t) => t.id !== from && t.takes !== null && FILE_KINDS[t.takes].is(file))
 }

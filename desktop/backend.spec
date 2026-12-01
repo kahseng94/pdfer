@@ -2,7 +2,7 @@
 import os
 import sys
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 root = Path(SPECPATH).parent
 sys.path.insert(0, str(root / "desktop"))
@@ -10,6 +10,8 @@ from collect_licenses import license_files
 tesseract = Path(os.environ["PDFER_BUILD_TESSERACT"])
 tessdata = Path(os.environ["PDFER_BUILD_TESSDATA"])
 datas = collect_data_files("pdfer", includes=["fonts/*"])
+for package in ("cron_descriptor", "tzdata"):
+    datas += collect_data_files(package)
 for name in ("eng.traineddata", "osd.traineddata"):
     datas.append((str(tessdata / name), "tessdata"))
 if (tessdata / "pdf.ttf").is_file():
@@ -32,7 +34,7 @@ if os.name == "nt":
 a = Analysis([str(root / "desktop/backend_entry.py")], pathex=[str(root / "backend/src")],
              binaries=binaries, datas=datas,
              hiddenimports=["uvicorn.logging", "uvicorn.loops.asyncio", "uvicorn.protocols.http.h11_impl",
-                            "uvicorn.lifespan.on"],
+                            "uvicorn.lifespan.on"] + collect_submodules("pdfer.developer.packs") + collect_submodules("ua_parser_builtins"),
              excludes=["pytest", "pypdfium2", "tkinter"], noarchive=False)
 a.datas += [(str(Path(destination) / Path(source).name), source, "DATA") for source, destination in license_files(a.binaries)]
 pyz = PYZ(a.pure)
