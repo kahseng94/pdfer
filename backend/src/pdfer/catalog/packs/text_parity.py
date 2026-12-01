@@ -4,6 +4,7 @@ from pdfer.developer.model import Tool, area, choice, field_spec as field, uploa
 
 GROUP = "Text"
 PLAIN = [area("Text"), upload("Or open a text file", accept=".txt,.md,.html,text/*")]
+MARKDOWN = [area("Markdown source"), upload("Markdown document", accept=".md,.markdown,text/markdown,text/plain")]
 YES_NO = ["Yes", "No"]
 SORT = ["Alphabetical", "Natural", "Length"]
 DIRECTION = choice("direction", "Direction", ["Ascending", "Descending"])
@@ -11,8 +12,8 @@ CASE = choice("case", "Case matching", ["Match case", "Ignore case"])
 WPM = [field("reading", "Reading speed (words per minute)", "number", 225),
        field("speaking", "Speaking speed (words per minute)", "number", 150)]
 TOOLS = [
-    Tool("markdown-editor", "Markdown Editor", None, [], "Open editor"),
-    Tool("markdown-preview", "Markdown Preview", None, [], "Open preview"),
+    Tool("markdown-editor", "Markdown Editor", None, MARKDOWN, "Open editor"),
+    Tool("markdown-preview", "Markdown Preview", None, MARKDOWN, "Open preview"),
     Tool("text-cleaner", "Text Cleaner", None, [*PLAIN, choice("trim", "Trim each line", YES_NO),
          choice("empty", "Remove blank lines", YES_NO), choice("dedupe", "Remove duplicate lines", YES_NO),
          CASE, choice("order", "Sort lines", ["Keep order", *SORT]), DIRECTION], "Clean text", live=True),
