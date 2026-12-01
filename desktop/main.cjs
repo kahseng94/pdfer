@@ -111,7 +111,10 @@ async function launch(options = {}) {
   const contents = window.webContents
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   contents.on('will-navigate', (event, url) => { if (!isAppURL(url)) event.preventDefault() })
-  contents.on('will-frame-navigate', (event) => { if (!isAppURL(event.url)) event.preventDefault() })
+  contents.on('will-frame-navigate', (event) => {
+    const localPreview = !event.isMainFrame && (event.url === 'about:srcdoc' || event.url === 'about:blank')
+    if (!localPreview && !isAppURL(event.url)) event.preventDefault()
+  })
   contents.on('will-attach-webview', (event) => event.preventDefault())
   contents.on('will-prevent-unload', (event) => {
     const answer = dialog.showMessageBoxSync(window, { type: 'warning', title: 'Unsaved changes',

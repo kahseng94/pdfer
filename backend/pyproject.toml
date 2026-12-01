@@ -26,6 +26,7 @@ dependencies = [
     "python-multipart>=0.0.32",
     "pyyaml>=6,<7",
     "qrcode>=8,<9",
+    "rcssmin>=1.2,<2",
     "semantic-version>=2.10,<3",
     "sqlparse>=0.5,<1",
     "tinycss2>=1.4,<2",
