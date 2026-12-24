@@ -4,3 +4,10 @@ allowBuilds:
   electron: true
   esbuild: true
   electron-winstaller: false
+# Patched releases that the parent packages' own version ranges do not reach.
+# Remove an entry once `pnpm why <name>` shows the parent asking for it itself.
+overrides:
+  'domutils@<4.0.3': '^4.0.3'
+  'minimatch@>=7.0.0 <11.0.8': '^11.0.8'
+  'semver@>=7.0.0 <7.8.6': '^7.8.6'
+  'tar@<8.0.2': '^8.0.2'

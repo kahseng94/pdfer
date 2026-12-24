@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "concurrently": "^10.0.6",
-    "electron": "45.2.3",
+    "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "node-api-headers": "1.9.0"
   },
