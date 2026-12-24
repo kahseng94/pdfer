@@ -12,6 +12,11 @@ const seed = Buffer.alloc(32, 7).toString('base64')
 const publicKey = publicKeyFromSeed(seed)
 const releaseEnv = { PDFER_RELEASE: '1', GITHUB_REPOSITORY: 'example/pdfer' }
 
+test('the Python engine carries the same version as the app', () => {
+  const engine = fs.readFileSync(path.join(__dirname, '../../backend/pyproject.toml'), 'utf8')
+  assert.equal(engine.match(/^version = "(.+)"$/m)?.[1], require('../../package.json').version)
+})
+
 test('unset CI certificate secrets are absent instead of empty file paths', () => {
   const env = { ...releaseEnv, CSC_LINK: '', WIN_CSC_LINK: '', MAC_CSC_LINK: '', CSC_KEY_PASSWORD: '' }
   normalizeSigningEnvironment(env)
