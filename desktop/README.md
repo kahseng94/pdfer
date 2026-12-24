@@ -77,8 +77,14 @@ so a crashed app does not leave it running. OCR setup is stopped on exit.
 
 ## Releases and in-app updates
 
-The release workflow builds all four targets without paid certificates:
-macOS arm64/x64 use Sparkle, Windows NSIS and Linux AppImage use electron-updater.
+The release workflow builds three targets without paid certificates:
+macOS arm64 uses Sparkle, Windows NSIS and Linux AppImage use electron-updater.
+
+Intel Mac (x64) builds are paused. Homebrew no longer ships prebuilt Intel
+packages, so Tesseract, qpdf and everything they depend on compile from source
+on the Intel runner, which takes far too long. 0.4.1 is the last Intel build.
+To bring Intel back, add `macos-15-intel` to the `os` matrix in both workflows.
+
 The workflow uses its public GitHub repository (`GITHUB_REPOSITORY`) as the
 release host. A private source repository needs a separately configured public
 distribution endpoint; never embed a GitHub access token in the installed app.
@@ -149,9 +155,14 @@ release URL. macOS no longer uses Squirrel or `latest-mac.yml`.
 
 Keep the generated DMGs, ZIPs, signed `appcast-*.xml`, Windows/Linux installers,
 blockmaps and `latest*.yml` together in the draft release. Don't edit signed
-appcasts after generation. Publish all platforms together so the latest release
-always contains both Mac feeds. Fix a faulty release by publishing a higher
-version, rather than replacing files in an existing version.
+appcasts after generation. Publish all platforms together. Fix a faulty release
+by publishing a higher version, rather than replacing files in an existing
+version.
+
+Intel Macs running 0.4.1 still read `appcast-x64.xml` from the latest release.
+A release without that file shows them an update error. Attaching the
+unmodified `appcast-x64.xml` from v0.4.1 keeps them reporting that they are up
+to date.
 
 Installed apps check at startup, every four hours while running, or when the
 user chooses **Check for updates**. Users choose **Download update**, then

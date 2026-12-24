@@ -19,7 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, windows-2022, ubuntu-22.04]
+        # Intel Mac (macos-15-intel) is paused: Homebrew no longer ships prebuilt
+        # Intel packages, so Tesseract and qpdf compile from source for 30+ minutes.
+        os: [macos-15, windows-2022, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
