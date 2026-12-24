@@ -4,12 +4,11 @@ from io import BytesIO
 
 import pikepdf
 import pytest
-from conftest import make_pdf
 from fastapi.testclient import TestClient
 
+from conftest import make_pdf
 from pdfer import core, fonts
 from pdfer.api import app
-
 
 NUMBERS = dict(position="bottom-center", margin=24, size=12, color="#374151", family="sans", start=1, mode="document", format="page-of-total")
 WATERMARK = dict(position="center", margin=24, size=48, color="#6b7280", family="sans", text="DRAFT", opacity=0.2, rotation=-45)
@@ -262,7 +261,7 @@ def test_image_watermark_opacity_rotation_and_rotated_pages():
         source = BytesIO()
         pdf.save(source)
     faded = core.stamp(source.getvalue(), image_settings(width=40, opacity=0.25), image=logo(fmt="JPEG"))
-    r, g, b = render(faded).getpixel((396, 306))
+    r, _g, b = render(faded).getpixel((396, 306))
     assert b == pytest.approx(255, abs=3) and r == pytest.approx(255 * 0.75, abs=6)
     # Upright on the displayed (landscape) page: wider than tall.
     upright = blue_box(core.stamp(source.getvalue(), image_settings(width=40), image=logo(fmt="JPEG")))

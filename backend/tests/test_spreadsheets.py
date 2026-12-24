@@ -6,9 +6,9 @@ from io import BytesIO
 
 import openpyxl
 import pytest
+from fastapi.testclient import TestClient
 from openpyxl.chart import BarChart, Reference
 from openpyxl.worksheet.formula import ArrayFormula
-from fastapi.testclient import TestClient
 
 from pdfer import spreadsheets
 from pdfer.api import app

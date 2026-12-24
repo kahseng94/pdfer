@@ -2,6 +2,7 @@
 
 import string
 import unicodedata
+
 from pdfer.developer.model import Tool, area, choice, table
 
 LETTERS = string.ascii_uppercase + string.ascii_lowercase

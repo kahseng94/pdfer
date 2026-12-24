@@ -6,7 +6,9 @@ Resting energy follows Mifflin et al. (1990), https://pubmed.ncbi.nlm.nih.gov/23
 """
 
 from decimal import Decimal
-from pdfer.developer.model import Tool, choice, table, field_spec as f
+
+from pdfer.developer.model import Tool, choice, field_spec as f, table
+
 from ._common import dec, display, money, number
 from .calendar_tools import duration
 

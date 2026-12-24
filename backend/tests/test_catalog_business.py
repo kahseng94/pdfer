@@ -1,9 +1,11 @@
-from io import BytesIO
 import json
-import pytest
+from io import BytesIO
+
 import pdfplumber
 import pikepdf
+import pytest
 from fastapi.testclient import TestClient
+
 from pdfer.api import app
 from pdfer.catalog.packs.business import TOOLS
 from pdfer.catalog.packs.business.documents import DOCUMENTS

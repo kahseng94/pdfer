@@ -31,9 +31,8 @@ XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 def _metadata(pdf):
     stream = pdf.Root.get("/Metadata")
-    if stream is not None:
-        if not isinstance(stream, pikepdf.Stream) or not stream.read_bytes().strip():
-            raise ValueError("Invalid XMP stream")
+    if stream is not None and (not isinstance(stream, pikepdf.Stream) or not stream.read_bytes().strip()):
+        raise ValueError("Invalid XMP stream")
     meta = pdf.open_metadata(set_pikepdf_as_editor=False, update_docinfo=False, strict=True)
     list(meta)  # Force parsing, including checking that XML contains XMP RDF.
     if meta.recovered:
@@ -41,9 +40,8 @@ def _metadata(pdf):
     # Reading a structured/URI property can return an empty string even though
     # it contains data. Check the supported common-field forms before offering
     # edits. Use pikepdf's public schema checks; never rewrite the XML ourselves.
-    with pikepdf.new() as check_pdf:
-        with check_pdf.open_metadata(set_pikepdf_as_editor=False, update_docinfo=False, strict=True) as check:
-            check.copy_properties(meta, [key for key, _ in (FIELDS | READ_ONLY).values()])
+    with pikepdf.new() as check_pdf, check_pdf.open_metadata(set_pikepdf_as_editor=False, update_docinfo=False, strict=True) as check:
+        check.copy_properties(meta, [key for key, _ in (FIELDS | READ_ONLY).values()])
     # pikepdf's type checks do not catch duplicate/missing language tags. An
     # update would leave a stale second default, making readers disagree.
     tree = ET.fromstring(str(meta))

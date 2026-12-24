@@ -332,7 +332,7 @@ def test_real_ocr_rotation_keeps_scan_pixels_and_adds_aligned_searchable_text(ro
                 content = text.get_text_range()
                 assert 'Automatic rotation test document 4827' in content
                 # The first line remains near the upper-left of the displayed page.
-                left, bottom, right, top = text.get_charbox(content.index('Automatic'))
+                left, _bottom, _right, top = text.get_charbox(content.index('Automatic'))
                 width, height = page.get_size()
                 assert 0 < left < width / 4 and height * 0.85 < top < height
             finally:

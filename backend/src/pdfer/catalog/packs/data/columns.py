@@ -3,8 +3,8 @@
 import csv
 import io
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 from pdfer import spreadsheets
 from pdfer.developer.model import Download, Tool, area, choice, field_spec as f, upload

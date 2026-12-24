@@ -1,14 +1,13 @@
 """Export the current checkout's public catalog definitions and bundled fonts."""
 import json
-from pathlib import Path
 import shutil
 import sys
+from pathlib import Path
 
-from pdfer.api import font_list
 from pdfer import fonts
+from pdfer.api import font_list
 from pdfer.catalog.routes import list_tools as catalog_tools
 from pdfer.developer.routes import list_tools as developer_tools
-
 
 if __name__ == "__main__":
     dest = Path(sys.argv[1])

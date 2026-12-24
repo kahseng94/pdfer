@@ -2,13 +2,14 @@
 
 from io import BytesIO
 
-from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 import qrcode
-from qrcode.image.svg import SvgPathImage
-from qrcode.exceptions import DataOverflowError
 import zxingcpp as zx
+from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
+from qrcode.exceptions import DataOverflowError
+from qrcode.image.svg import SvgPathImage
 
 from pdfer.developer.model import Download, Tool, choice, field_spec as f, table, upload
+
 from ._common import number
 
 FORMAT = choice("format", "Image format", ["PNG", "SVG"])

@@ -17,48 +17,7 @@ from pdfer.developer.model import Download, FileInput
 
 MAX_OUTPUT = 128 * 1024 * 1024
 MAX_DURATION = 3 * 3600
-DEMUXERS = ",".join(
-    (
-        "mov",
-        "mp4",
-        "m4a",
-        "3gp",
-        "3g2",
-        "mj2",
-        "matroska",
-        "webm",
-        "avi",
-        "asf",
-        "mpeg",
-        "mpegvideo",
-        "mpegts",
-        "flv",
-        "ogg",
-        "mp3",
-        "flac",
-        "aac",
-        "wav",
-        "aiff",
-        "caf",
-        "ac3",
-        "eac3",
-        "amr",
-        "au",
-        "alac",
-        "wv",
-        "ape",
-        "w64",
-        "tta",
-        "aif",
-        "gif",
-        "apng",
-        "mjpeg",
-        "h264",
-        "hevc",
-        "ivf",
-        "m4v",
-    )
-)
+DEMUXERS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,asf,mpeg,mpegvideo,mpegts,flv,ogg,mp3,flac,aac,wav,aiff,caf,ac3,eac3,amr,au,alac,wv,ape,w64,tta,aif,gif,apng,mjpeg,h264,hevc,ivf,m4v"
 MEDIA_TYPES = {
     "wav": "audio/wav",
     "mp4": "video/mp4",
@@ -163,8 +122,7 @@ class Job:
             result = subprocess.run(
                 command,
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                capture_output=True,
                 cwd=self.directory,
                 timeout=timeout,
                 check=False,
@@ -187,7 +145,7 @@ class Job:
             return self.metadata[i]
         result = self.call(self.input(i), allow_failure=True, log="info", timeout=20)
         desc = result.stderr.decode("utf-8", "replace")
-        container = re.search(r"^Input #0, (.+?), from ", desc, re.M)
+        container = re.search(r"^Input #0, (.+?), from ", desc, re.MULTILINE)
         if not container:
             raise ValueError("The file does not have a supported audio or video container.")
         duration = re.search(r"Duration:\s*(\d+:\d+:\d+(?:\.\d+)?)", desc)

@@ -44,7 +44,7 @@ def status(engine: str = "tesseract") -> dict:
     if not executable:
         return {"available": False, "languages": [], "can_rotate": False, "message": _INSTALL}
     try:
-        result = subprocess.run([executable, "--list-langs"], capture_output=True, text=True, timeout=10)
+        result = subprocess.run([executable, "--list-langs"], capture_output=True, text=True, timeout=10, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return {"available": False, "languages": [], "can_rotate": False, "message": "Tesseract could not start. Check its installation and try again."}
     installed = {line.strip() for line in result.stdout.splitlines() if _LANGUAGE.fullmatch(line.strip())}
@@ -69,7 +69,7 @@ def _write_image(data: bytes, path: Path) -> None:
             clean.save(path, "PNG")
     except core.PdfToolError:
         raise
-    except Exception:
+    except Exception:  # noqa: BLE001 - PIL raises a mixed bag for data it can't read
         raise core.PdfToolError("The page image could not be read.") from None
 
 
@@ -212,11 +212,11 @@ def assemble(data: bytes, layers: Sequence[bytes], spec: str, name="document.pdf
         if (not isinstance(corrections, list) or len(corrections) != len(layers)
                 or any(type(angle) is not int or angle not in (0, 90, 180, 270) for angle in corrections)):
             raise core.PdfToolError("Provide one rotation (0, 90, 180 or 270 degrees) per OCR text layer.")
-        for number, data, correction in zip(pages, layers, corrections):
+        for number, content, correction in zip(pages, layers, corrections):
             page = pdf.pages[number - 1]
             if correction:
                 page.Rotate = (page.rotation + correction) % 360
-            with core._open(data, "OCR text layer") as layer:
+            with core._open(content, "OCR text layer") as layer:
                 if len(layer.pages) != 1:
                     raise core.PdfToolError("Each OCR text layer must contain exactly one page.")
                 form = layer.pages[0].as_form_xobject()

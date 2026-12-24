@@ -2,8 +2,11 @@
 
 import json
 import math
+
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
 from pdfer.developer.model import Tool, area, choice, field_spec as f
+
 from .common import FONT, SOURCE, color, colored, image, number, pixels, result
 
 FRAMES = ["Plain", "Browser", "macOS", "Windows", "Phone", "Laptop"]

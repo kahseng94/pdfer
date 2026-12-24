@@ -7,8 +7,9 @@ import zipfile
 import imageio_ffmpeg
 import numpy as np
 import pytest
-from PIL import Image
 from fastapi.testclient import TestClient
+from PIL import Image
+
 from pdfer.api import app
 from pdfer.catalog.packs import media
 from pdfer.catalog.packs.media.engine import Job
@@ -103,7 +104,7 @@ def test_every_media_tool_entry_point(movie, sound, pictures):
     assert len(TOOLS) == 40
     gif = run("gif-maker-media", pictures)
     with TestClient(app) as client:
-        for slug, tool in TOOLS.items():
+        for slug in TOOLS:
             if slug in CAPTURE:
                 continue
             if slug == "gif-frames":

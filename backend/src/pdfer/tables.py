@@ -101,6 +101,6 @@ def find(data: bytes, name: str = "document.pdf", password: str = "", pages: str
                 page.close()
     except (Cancelled, core.PdfToolError):
         raise
-    except Exception:
+    except Exception:  # noqa: BLE001 - pdfplumber raises a mixed bag for text it can't read
         raise core.PdfToolError(f"The text in {name} could not be read to find tables.") from None
     return {"pages": total, "searched": numbers, "tables": tables, "noText": no_text}

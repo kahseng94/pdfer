@@ -2,9 +2,9 @@ from io import BytesIO
 
 import pikepdf
 import pytest
-from conftest import make_pdf
 from fastapi.testclient import TestClient
 
+from conftest import make_pdf
 from pdfer import core, tables
 from pdfer.api import app
 from pdfer.spreadsheets import Cancelled

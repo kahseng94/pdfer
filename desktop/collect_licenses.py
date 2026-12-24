@@ -28,7 +28,7 @@ def license_files(binaries):
                 for notice in prefix.glob(pattern):
                     add(notice, f"licenses/native/{prefix.parent.name}")
         elif sys.platform == "linux" and source.is_file():
-            result = subprocess.run(["dpkg-query", "-S", str(source)], capture_output=True, text=True)
+            result = subprocess.run(["dpkg-query", "-S", str(source)], capture_output=True, text=True, check=False)
             if result.returncode == 0:
                 package = result.stdout.split(": ")[0].split(":")[0]
                 add(Path("/usr/share/doc") / package / "copyright", f"licenses/native/{package}")

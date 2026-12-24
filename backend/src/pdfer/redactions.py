@@ -78,7 +78,7 @@ def rebuild(images: list[bytes], spec: str, password="") -> bytes:
                         raise core.PdfToolError("The redacted PDF is too large. Use a lower resolution or split it first.")
                     width, height = image.size
             except core.PdfToolError: raise
-            except Exception: raise core.PdfToolError(f"Rendered page {number} could not be read.") from None
+            except Exception: raise core.PdfToolError(f"Rendered page {number} could not be read.") from None  # noqa: BLE001 - PIL raises a mixed bag for data it can't read
             unit = max(1., size["width"] / 14400, size["height"] / 14400)
             page_width, page_height = size["width"] / unit, size["height"] / unit
             # Very small pages are legal even though add_blank_page imposes a 3 pt minimum.

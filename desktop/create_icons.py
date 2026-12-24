@@ -1,5 +1,6 @@
 """Rasterize the project's existing document logo into platform app icons."""
 from pathlib import Path
+
 from PIL import Image, ImageDraw
 
 root = Path(__file__).parent / "assets"

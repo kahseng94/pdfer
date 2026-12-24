@@ -30,7 +30,7 @@ def palette_input(text):
 
 
 def hex_color(rgb):
-    return "#%02x%02x%02x" % tuple(rgb[:3])
+    return "#{:02x}{:02x}{:02x}".format(*tuple(rgb[:3]))
 
 
 def png(im, name):

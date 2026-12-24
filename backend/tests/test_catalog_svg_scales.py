@@ -1,5 +1,6 @@
-from lxml import etree
 import pytest
+from lxml import etree
+
 from pdfer.catalog.packs.design import TOOLS
 
 BY = {t.slug: t for t in TOOLS}

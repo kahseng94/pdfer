@@ -3,10 +3,10 @@ import zipfile
 from io import BytesIO
 
 import pytest
-from conftest import images, instructions, make_image, make_pdf, rotations, widths, xobjects
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from conftest import images, instructions, make_image, make_pdf, rotations, widths, xobjects
 from pdfer.api import app, parse_args
 
 

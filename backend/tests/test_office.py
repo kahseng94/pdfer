@@ -223,10 +223,8 @@ def test_real_libreoffice_conversion(kind, extension, pages, expected):
     output = asyncio.run(office.convert(fixture.read_bytes(), fixture.name, kind, connected))
     with pikepdf.open(BytesIO(output)) as pdf:
         assert len(pdf.pages) == pages
-    with pypdfium2.PdfDocument(output) as pdf:
-        with closing(pdf[0]) as page:
-            with closing(page.get_textpage()) as text:
-                assert expected in text.get_text_range()
-                if kind == "excel":
-                    assert "Total" in text.get_text_range()
-                    assert "20" in text.get_text_range()
+    with pypdfium2.PdfDocument(output) as pdf, closing(pdf[0]) as page, closing(page.get_textpage()) as text:
+        assert expected in text.get_text_range()
+        if kind == "excel":
+            assert "Total" in text.get_text_range()
+            assert "20" in text.get_text_range()

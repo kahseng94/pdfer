@@ -9,6 +9,7 @@ from collections import Counter
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from pdfer.developer.model import Download, Tool, area, choice, data_uri, field_spec as f, table
+
 from .common import (
     FONT,
     SOURCE,
@@ -298,7 +299,7 @@ def palette(v, css=False):
     lines = []
     rows = []
     for i, (rgb, n) in enumerate(ordered):
-        hx = "#%02X%02X%02X" % rgb
+        hx = "#{:02X}{:02X}{:02X}".format(*rgb)
         swatches.paste(rgb, (64 * i, 0, 64 * (i + 1), 48))
         rows.append([hx, ", ".join(map(str, rgb)), f"{100 * n / len(samples):.1f}%"])
         lines.append(f"  --color-{i + 1}: {hx};")
@@ -386,7 +387,7 @@ def ascii_art(v):
         for x in range(columns):
             ch = chars[round(mono.getpixel((x, y)) * (len(chars) - 1) / 255)]
             if mode == "Colored HTML":
-                hx = "#%02x%02x%02x" % reduced.getpixel((x, y))
+                hx = "#{:02x}{:02x}{:02x}".format(*reduced.getpixel((x, y)))
                 ch = f'<span style="color:{hx}">{html.escape(ch)}</span>'
             cells.append(ch)
         lines.append("".join(cells))

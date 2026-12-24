@@ -5,8 +5,9 @@ import json
 import zipfile
 
 import pytest
-from PIL import Image
 from fastapi.testclient import TestClient
+from PIL import Image
+
 from pdfer.api import app
 from pdfer.developer.routes import catalog
 

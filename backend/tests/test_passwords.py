@@ -4,9 +4,9 @@ from zipfile import ZipFile
 
 import pikepdf
 import pytest
-from conftest import make_pdf
 from fastapi.testclient import TestClient
 
+from conftest import make_pdf
 from pdfer import core
 from pdfer.api import app
 

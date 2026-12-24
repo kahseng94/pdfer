@@ -4,6 +4,7 @@ import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
+
 from pdfer.api import app
 from pdfer.developer.packs.crypto_files import GROUP, TOOLS
 
@@ -37,8 +38,10 @@ def test_catalog_group():
 
 def test_secret_formats_and_standards():
     import hashlib
+
     import jwt
     from cryptography.hazmat.primitives import serialization
+
     from pdfer.developer.packs.crypto_files import totp_code
 
     assert totp_code(b"12345678901234567890", 30, 8, "sha1", 59) == "94287082"

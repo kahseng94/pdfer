@@ -9,11 +9,11 @@ import json
 import mimetypes
 import re
 import stat
-import struct
-import zlib
 import string
+import struct
 import unicodedata
 import zipfile
+import zlib
 from collections import defaultdict
 from pathlib import PurePosixPath
 
@@ -40,7 +40,7 @@ def safe_path(name):
         # Preserve the contents of legal Unix filenames that cannot be created
         # on Windows. Any resulting collisions are resolved by unique_paths.
         part = re.sub(r'[<>:"|?*]', "_", part).rstrip(" .") or "_"
-        if re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", part, re.I):
+        if re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", part, re.IGNORECASE):
             part = "_" + part
         parts.append(part)
     if not parts:
@@ -346,9 +346,9 @@ def signature(data):
             .decode(head, final=len(head) == len(data))
             .lstrip()
         )
-        if re.match(r"(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*<svg(?:\s|>)", text, re.I | re.S):
+        if re.match(r"(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*<svg(?:\s|>)", text, re.IGNORECASE | re.DOTALL):
             return "SVG image", "image/svg+xml", "Text structure"
-        if re.match(r"(?:<!doctype\s+html\b|<html[\s>])", text, re.I):
+        if re.match(r"(?:<!doctype\s+html\b|<html[\s>])", text, re.IGNORECASE):
             return "HTML document", "text/html", "Text structure"
         if text.startswith("<?xml"):
             return "XML document", "application/xml", "Text structure"

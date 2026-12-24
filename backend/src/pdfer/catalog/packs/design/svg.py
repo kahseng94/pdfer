@@ -10,8 +10,8 @@ import tinycss2
 from lxml import etree
 
 from pdfer.developer.model import Tool, area, choice, field_spec as field, upload
-from .inspect import style_issues
 
+from .inspect import style_issues
 
 SVG = "http://www.w3.org/2000/svg"
 XLINK = "http://www.w3.org/1999/xlink"
@@ -122,7 +122,7 @@ def safe_reference(name, value):
         return True
     if name != "image":
         return False
-    match = re.fullmatch(r"data:image/(?:png|jpeg|gif|webp|avif);base64,([A-Za-z0-9+/=\s]+)", value, re.I)
+    match = re.fullmatch(r"data:image/(?:png|jpeg|gif|webp|avif);base64,([A-Za-z0-9+/=\s]+)", value, re.IGNORECASE)
     if not match:
         return False
     try:
@@ -138,7 +138,7 @@ def safe_reference(name, value):
 
 
 def dimension(raw):
-    match = re.fullmatch(r"(\d+(?:\.\d*)?|\.\d+)(px|pt|pc|in|cm|mm|Q)?", (raw or "").strip(), re.I)
+    match = re.fullmatch(r"(\d+(?:\.\d*)?|\.\d+)(px|pt|pc|in|cm|mm|Q)?", (raw or "").strip(), re.IGNORECASE)
     if not match:
         return 0
     units = {"px": 1, "pt": 96 / 72, "pc": 16, "in": 96, "cm": 96 / 2.54, "mm": 96 / 25.4, "q": 96 / 101.6}
@@ -200,9 +200,7 @@ def process(v):
                 and safe_reference(name, value.strip())
             ):
                 target.set(key, value.strip())
-            elif attr.namespace == XML and attr.localname in ("lang", "space"):
-                target.set(key, value)
-            elif attr.namespace in EDITOR and v.text("metadata") == "Keep":
+            elif attr.namespace == XML and attr.localname in ("lang", "space") or attr.namespace in EDITOR and v.text("metadata") == "Keep":
                 target.set(key, value)
             elif attr.namespace is None and key == "style":
                 safe = css_declarations(value)

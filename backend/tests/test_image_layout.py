@@ -3,10 +3,10 @@ from io import BytesIO
 
 import pikepdf
 import pytest
-from conftest import make_image
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from conftest import make_image
 from pdfer import core
 from pdfer.api import app
 

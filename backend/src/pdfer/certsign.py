@@ -32,8 +32,7 @@ from pyhanko.sign.validation import validate_pdf_signature
 from pyhanko.sign.validation.status import ModificationLevel, SignatureCoverageLevel
 from pyhanko_certvalidator import ValidationContext
 
-from pdfer import core
-from pdfer import signatures as signature_library
+from pdfer import core, signatures as signature_library
 
 # Self-signed and untrusted certificates are expected here; don't log a traceback for each check.
 logging.getLogger("pyhanko.sign.validation.generic_cms").setLevel(logging.ERROR)
@@ -65,7 +64,7 @@ def load_certificate(data: bytes, passphrase: str) -> signers.SimpleSigner:
         raise core.PdfToolError("Choose a certificate file of 1 MB or less.")
     try:
         signer = signers.SimpleSigner.load_pkcs12_data(data, other_certs=[], passphrase=passphrase.encode() if passphrase else None)
-    except Exception:
+    except Exception:  # noqa: BLE001 - unreadable files and wrong passphrases fail in many library-specific ways
         signer = None
     if signer is None or signer.signing_cert is None:
         raise core.PdfToolError("The certificate password is incorrect, or the file isn't a .p12 or .pfx certificate with its private key.")
@@ -341,7 +340,7 @@ def verify(data: bytes, name: str = "document.pdf", password: str = "") -> dict:
                 "trusted": bool(status.trusted),
                 "error": None,
             })
-        except Exception:
+        except Exception:  # noqa: BLE001 - a damaged signature can fail anywhere; report it and keep checking the rest
             entry.update({"intact": False, "error": "This signature could not be checked. It may be damaged or use an unsupported format."})
         results.append(entry)
     return {"signatures": results}
@@ -350,5 +349,5 @@ def verify(data: bytes, name: str = "document.pdf", password: str = "") -> dict:
 def _pdf_text(value: object) -> str | None:
     try:
         return str(value) if value is not None else None
-    except Exception:
+    except Exception:  # noqa: BLE001 - damaged PDF strings can fail to convert in several ways
         return None

@@ -4,10 +4,10 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from conftest import make_image
 from PIL import ExifTags, Image, ImageDraw
 from PIL.TiffImagePlugin import IFDRational as R
 
+from conftest import make_image
 from pdfer import photos
 from pdfer.core import PdfToolError, PhotoCrop
 

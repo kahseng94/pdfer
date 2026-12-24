@@ -95,7 +95,7 @@ def _open_workbook(data: bytes, filename: str):
     _validate_workbook(data, filename)
     try:
         return openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
-    except Exception:
+    except Exception:  # noqa: BLE001 - openpyxl raises a mixed bag for workbooks it can't read
         raise PdfToolError("This workbook could not be read. Open it in Excel and save a new copy.") from None
 
 
@@ -233,7 +233,7 @@ def to_csv(data: bytes, filename: str = "workbook.xlsx", sheet: str = "active", 
                 files.append((name, payload.encode("utf-8")))
         except (PdfToolError, Cancelled):
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - openpyxl raises a mixed bag for workbooks it can't read
             raise PdfToolError("This workbook could not be read. Open it in Excel and save a new copy.") from None
         if not files:
             if sheet == "all":
@@ -254,8 +254,7 @@ def _decode(data: bytes, name: str) -> tuple[str, str]:
             return data.decode("utf-16"), "UTF-16"
         except UnicodeDecodeError:
             raise PdfToolError(f"{name} is not valid UTF-16 text. Save it again as CSV UTF-8.") from None
-    if data.startswith(codecs.BOM_UTF8):
-        data = data[len(codecs.BOM_UTF8):]
+    data = data.removeprefix(codecs.BOM_UTF8)
     try:
         text, encoding = data.decode("utf-8"), "UTF-8"
     except UnicodeDecodeError:
@@ -673,7 +672,7 @@ def _view_workbook(data: bytes, name: str, sheet: int | None, cancelled: Callabl
     values = _open_workbook(data, name)
     try:
         formulas_book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=False, keep_links=False)
-    except Exception:
+    except Exception:  # noqa: BLE001 - openpyxl raises a mixed bag for workbooks it can't read
         values.close()
         raise PdfToolError("This workbook could not be read. Open it in Excel and save a new copy.") from None
     try:
@@ -725,7 +724,7 @@ def _view_workbook(data: bytes, name: str, sheet: int | None, cancelled: Callabl
                 cells += len(out)
         except (PdfToolError, Cancelled):
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 - openpyxl raises a mixed bag for workbooks it can't read
             raise PdfToolError("This workbook could not be read. Open it in Excel and save a new copy.") from None
         grid = _grid(rows, width, truncated)
         sheets = [{"name": item.title, "hidden": item.sheet_state != "visible"} for item in worksheets]

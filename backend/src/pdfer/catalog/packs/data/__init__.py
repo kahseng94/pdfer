@@ -1,5 +1,5 @@
-from .columns import COLUMN_TOOLS
 from .charts import CHART_TOOL
+from .columns import COLUMN_TOOLS
 from .statistics import STAT_TOOLS
 
 GROUP = "Data"

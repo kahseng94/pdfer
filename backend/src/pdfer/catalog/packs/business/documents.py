@@ -1,15 +1,15 @@
 """Paginated, selectable-text business documents with deterministic monetary totals."""
 
 import datetime as dt
-from dataclasses import dataclass
-from decimal import Decimal, localcontext
-from functools import lru_cache
-from io import BytesIO
-from itertools import groupby
 import json
 import os
-from pathlib import Path
 import re
+from dataclasses import dataclass
+from decimal import Decimal, localcontext
+from functools import cache, lru_cache
+from io import BytesIO
+from itertools import groupby
+from pathlib import Path
 from threading import Lock
 from xml.sax.saxutils import escape
 
@@ -19,7 +19,7 @@ from reportlab.lib.pagesizes import A4, letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont, TTFError
+from reportlab.pdfbase.ttfonts import TTFError, TTFont
 from reportlab.platypus import (
     KeepTogether,
     LongTable,
@@ -32,6 +32,7 @@ from reportlab.platypus import (
 
 from pdfer.developer.model import Download, Tool, area, choice, field_spec
 from pdfer.fonts import FONT_DIR
+
 from .calculators import CURRENCY, amount, currency_code, money, rounded
 
 
@@ -148,7 +149,7 @@ def fallback_paths():
     return tuple(dict.fromkeys(p.resolve() for p in candidates if p.is_file()))
 
 
-@lru_cache(maxsize=None)
+@cache
 def fallback_face(index):
     alias = f"PdferBusinessFallback{index}"
     with FONT_LOCK:

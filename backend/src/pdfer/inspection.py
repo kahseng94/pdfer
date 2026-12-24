@@ -131,13 +131,13 @@ def _inspect(pdf: pikepdf.Pdf, file_size: int) -> dict:
                     font_programs[key] = programs
                     font_streams.update(programs)
                 referenced.update(font_programs[key])
-            for _, obj in _resources(scope, "/XObject").items():
+            for obj in _resources(scope, "/XObject").values():
                 if isinstance(obj, pikepdf.Stream) and obj.get("/Subtype") == pikepdf.Name.Image:
                     referenced.add(obj.objgen)
                     for mask in (obj.get("/SMask"), obj.get("/Mask")):
                         if isinstance(mask, pikepdf.Stream):
                             referenced.add(mask.objgen)
-            for _, space in _resources(scope, "/ColorSpace").items():
+            for space in _resources(scope, "/ColorSpace").values():
                 declared_spaces.add(_color_name(space))
         page_sizes.append({"page": index, "bytes": sum(lengths.get(key, 0) for key in content_ids),
                            "withResources": sum(lengths.get(key, 0) for key in referenced)})

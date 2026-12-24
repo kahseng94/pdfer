@@ -2,9 +2,11 @@
 
 import calendar
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+
 from pdfer.developer.model import Tool, area, choice, field_spec as f, table
+
 from ._common import number
 
 
@@ -144,7 +146,7 @@ def instant(raw):
 
 def relative(v):
     target, now = instant(v.text("target")), instant(v.text("base"))
-    seconds = (target.astimezone(timezone.utc) - now.astimezone(timezone.utc)).total_seconds()
+    seconds = (target.astimezone(UTC) - now.astimezone(UTC)).total_seconds()
     amount = abs(seconds)
     units = [
         ("year", 31556952),
@@ -164,14 +166,14 @@ def relative(v):
             ["Measure", "Value"],
             [
                 ("Signed seconds", round(seconds, 3)),
-                ("Target (UTC)", target.astimezone(timezone.utc).isoformat()),
+                ("Target (UTC)", target.astimezone(UTC).isoformat()),
             ],
         ),
     }
 
 
 UNIT_SECONDS = {"d": 86400, "h": 3600, "m": 60, "s": 1, "ms": Decimal(".001")}
-DURATION_TOKEN = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|[dhms])", re.I)
+DURATION_TOKEN = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|[dhms])", re.IGNORECASE)
 
 
 def duration(text):
@@ -186,7 +188,7 @@ def duration(text):
             raise ValueError("Use H:MM:SS or MM:SS with minutes and seconds in range.")
         return Decimal(m[1] or 0) * 3600 + Decimal(m[2]) * 60 + Decimal(m[3])
     if raw.upper().startswith("P"):
-        m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?", raw, re.I)
+        m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?", raw, re.IGNORECASE)
         if not m or not any(m.groups()) or raw.upper().endswith("T"):
             raise ValueError("Use an ISO day, hour, minute or second duration.")
         return sum(Decimal(x or 0) * scale for x, scale in zip(m.groups(), (86400, 3600, 60, 1)))

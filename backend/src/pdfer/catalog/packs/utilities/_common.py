@@ -1,7 +1,7 @@
 """Numeric field parsing and presentation shared by the local calculators."""
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 import re
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
 from pdfer.developer.model import field_spec
 

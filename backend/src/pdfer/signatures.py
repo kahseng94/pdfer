@@ -5,7 +5,7 @@ import sqlite3
 import sys
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pdfer.core import PdfToolError, SignatureImage
@@ -84,7 +84,7 @@ def clear_library() -> None:
 
 
 def save_signature(name: str, image: SignatureImage) -> dict:
-    metadata = dict(id=uuid.uuid4().hex, name=validate_name(name), width=image.width, height=image.height, created_at=datetime.now(timezone.utc).isoformat())
+    metadata = dict(id=uuid.uuid4().hex, name=validate_name(name), width=image.width, height=image.height, created_at=datetime.now(UTC).isoformat())
     with _connection(write=True) as connection:
         connection.execute("INSERT INTO signatures (id, name, image, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                            (metadata["id"], metadata["name"], image.data, image.width, image.height, metadata["created_at"]))

@@ -1,8 +1,10 @@
 """Illustrative financial arithmetic using user-supplied amounts, rates and periods."""
 
-from decimal import Decimal as D, ROUND_HALF_UP
 import math
+from decimal import ROUND_HALF_UP, Decimal as D
+
 from pdfer.developer.model import Tool, area, choice, table
+
 from ._common import dec, display, money, number, numbers
 
 PRINCIPAL = number("principal", "Starting amount", 1000)

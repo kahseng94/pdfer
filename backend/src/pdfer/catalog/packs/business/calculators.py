@@ -1,7 +1,7 @@
 """Business arithmetic using the units and rates entered by the user."""
 
-from decimal import Decimal, DecimalException, ROUND_CEILING, ROUND_HALF_UP, localcontext
 import re
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, DecimalException, localcontext
 
 from pdfer.developer.model import Tool, choice, field_spec, table
 
@@ -115,7 +115,7 @@ def margins(v, from_markup=False):
     currency = currency_code(v.text("currency"))
     cost = number(v, "cost")
     if from_markup:
-        markup = number(v, "markup", minimum=Decimal("-100"))
+        markup = number(v, "markup", minimum=Decimal(-100))
         price = cost * (1 + markup / HUNDRED)
     else:
         price = number(v, "price")
@@ -150,7 +150,7 @@ def revenue(v):
     currency = currency_code(v.text("currency"))
     start = number(v, "units") * number(v, "price")
     months = v.number("months", 0, 120, integer=True)
-    growth = number(v, "growth", minimum=Decimal("-100"))
+    growth = number(v, "growth", minimum=Decimal(-100))
     if growth > 1000:
         raise ValueError("Choose monthly growth between -100% and 1,000%.")
     monthly, cumulative = start, start

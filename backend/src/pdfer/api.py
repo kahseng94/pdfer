@@ -17,16 +17,15 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from pdfer.cancellation import Cancelled
-from pdfer.catalog.routes import router as catalog_router
-from pdfer.developer.routes import router as developer_router
-
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from pdfer import attachments, bookmarks, core, fonts, forms, imposition, inspection, metadata, ocr, office, photos, redactions, sanitize, signatures
+from pdfer.cancellation import Cancelled
+from pdfer.catalog.routes import router as catalog_router
+from pdfer.developer.routes import router as developer_router
 
 # pdfplumber and pyHanko take a while to import; load them on first use so the app starts quickly.
 

@@ -1,7 +1,8 @@
 """Canonical Roman numerals and English words for numbers and monetary amounts."""
 
-from decimal import Decimal, ROUND_HALF_UP, localcontext
 import re
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+
 from pdfer.developer.model import Tool, choice, field_spec as f
 
 SMALL = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()

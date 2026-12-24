@@ -602,7 +602,7 @@ def _strip_jpeg(data: bytes, mode: str) -> bytes | None:
                 continue
         elif mode == "none" and marker == 0xFE:
             continue
-        elif mode == "none" and 0xE1 <= marker <= 0xEF and marker != 0xEE:
+        elif mode == "none" and 0xE1 <= marker <= 0xEF and marker != 0xEE:  # noqa: SIM102 - the colour-profile exception reads clearer on its own line
             if not (marker == 0xE2 and payload.startswith(b"ICC_PROFILE\x00")):
                 continue
         out.append(segment)

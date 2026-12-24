@@ -6,7 +6,6 @@ from io import BytesIO
 import pikepdf
 import pypdfium2 as pdfium
 import pytest
-from conftest import make_pdf
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -17,6 +16,7 @@ from PIL import Image
 from pyhanko.pdf_utils import generic
 from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
 
+from conftest import make_pdf
 from pdfer import certsign, core
 from pdfer.api import app
 

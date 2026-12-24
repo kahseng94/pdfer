@@ -1,10 +1,11 @@
 """Portable SVG charts drawn from the CSV records and columns selected by the user."""
 
-from collections import OrderedDict
 import math
+from collections import OrderedDict
 from xml.etree import ElementTree as ET
 
 from pdfer.developer.model import Download, Tool, choice, field_spec as f
+
 from .columns import CSV_FIELDS, column, dataset, list_names
 
 COLORS = ("#23675b", "#ae632e", "#4778a5", "#885b90", "#657f38", "#ab4d5c", "#4d858c", "#817453")

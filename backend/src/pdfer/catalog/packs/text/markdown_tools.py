@@ -1,15 +1,16 @@
 """Markdown conversions and structure extraction using a CommonMark token stream."""
 
-from html import escape
-from pathlib import Path
 import codecs
 import re
 import unicodedata
+from html import escape
+from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from bs4 import BeautifulSoup, Comment
 from markdown_it import MarkdownIt
 from markdownify import markdownify
+
 from pdfer.developer.model import Download, Tool, area, choice, field_spec as f, table, upload
 
 SAMPLE = "# Field notes\n\n## First site\n\nRead the [report](https://example.test/report) for **details**."
@@ -251,7 +252,7 @@ def links(v):
                 for match in re.finditer(
                     r"(?<![\w@/])(?:https?://|www\.)[^\s<>\"']+|(?<![\w.@])[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b",
                     child.content,
-                    re.I,
+                    re.IGNORECASE,
                 ):
                     target = match[0].rstrip(".,:;!?")
                     while target.endswith(")") and target.count(")") > target.count("("):

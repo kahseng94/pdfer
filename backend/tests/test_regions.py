@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
+from conftest import make_image_pdf
 from pdfer import core
 from pdfer.api import app
-from conftest import make_image_pdf
 
 
 def document(rotation=0, unit=1, password=""):

@@ -5,6 +5,7 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+
 from pdfer.api import app
 from pdfer.developer.packs.graphics import GROUP, TOOLS
 
@@ -60,6 +61,5 @@ def test_image_packs_are_usable():
         with Image.open(io.BytesIO(z.read("sprites.png"))) as im:
             assert im.size == (26, 8)
     result = run("favicon-generator", letter="P")
-    with zipfile.ZipFile(io.BytesIO(result.data)) as z:
-        with Image.open(io.BytesIO(z.read("favicon.ico"))) as im:
-            assert (32, 32) in im.ico.sizes()
+    with zipfile.ZipFile(io.BytesIO(result.data)) as z, Image.open(io.BytesIO(z.read("favicon.ico"))) as im:
+        assert (32, 32) in im.ico.sizes()

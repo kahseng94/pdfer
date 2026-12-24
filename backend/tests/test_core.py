@@ -4,9 +4,9 @@ from io import BytesIO
 
 import pikepdf
 import pytest
-from conftest import images, instructions, make_image, make_image_pdf, make_pdf, rotations, widths, xobjects
 from PIL import Image, ImageDraw
 
+from conftest import images, instructions, make_image, make_image_pdf, make_pdf, rotations, widths, xobjects
 from pdfer import core
 
 

@@ -8,12 +8,14 @@ import random
 import re
 import uuid
 from datetime import date, timedelta
+
 import sqlparse
 import yaml
 from lxml import etree
 from pygments import lex
 from pygments.lexers import get_lexer_by_name
 from sqlparse import tokens
+
 from ..model import Tool, area, choice, field_spec as f, pretty
 
 GROUP = "SQL, YAML, XML and fixtures"
@@ -139,9 +141,7 @@ def minify_sql(v):
     for stmt in sqlparse.parse(v.text()):
         output = []
         for item in stmt.flatten():
-            if item.ttype in tokens.Comment and not item.value.startswith(("/*!", "/*+")):
-                output.append(" ")
-            elif item.is_whitespace:
+            if item.ttype in tokens.Comment and not item.value.startswith(("/*!", "/*+")) or item.is_whitespace:
                 output.append(" ")
             else:
                 output.append(item.value)
@@ -285,7 +285,7 @@ def yaml_convert(v):
 
 def xml(v, validate=False):
     raw = v.text().strip()
-    raw = re.sub(r"(<\?xml\b[^?>]*?)\s+encoding\s*=\s*(['\"]).*?\2", r"\1", raw, count=1, flags=re.I)
+    raw = re.sub(r"(<\?xml\b[^?>]*?)\s+encoding\s*=\s*(['\"]).*?\2", r"\1", raw, count=1, flags=re.IGNORECASE)
     try:
         doc = etree.parse(
             io.BytesIO(raw.encode()),

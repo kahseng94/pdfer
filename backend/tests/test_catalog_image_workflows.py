@@ -1,5 +1,6 @@
 import io
 import zipfile
+
 from PIL import Image
 
 from pdfer.catalog.packs.images import TOOLS

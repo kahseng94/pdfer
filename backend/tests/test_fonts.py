@@ -5,9 +5,9 @@ from io import BytesIO
 
 import pikepdf
 import pytest
-from conftest import instructions, make_pdf
 from fontTools.ttLib import TTFont
 
+from conftest import instructions, make_pdf
 from pdfer import core, fonts
 
 

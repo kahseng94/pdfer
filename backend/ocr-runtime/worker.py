@@ -106,7 +106,7 @@ def main():
     if args.status:
         try:
             value = status(args.models)
-        except Exception:
+        except Exception:  # noqa: BLE001 - any import or model failure means the installation needs repair
             value = {"available": False, "languages": [], "message": "The PaddleOCR installation needs repair. " + SETUP}
         print(json.dumps(value))
     elif args.image and args.output:

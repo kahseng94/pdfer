@@ -19,7 +19,8 @@ import qrcode
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
 from qrcode.image.svg import SvgPathImage
-from ..model import Tool, Download, area, choice, data_uri, field_spec as f, pretty, table, upload
+
+from ..model import Download, Tool, area, choice, data_uri, field_spec as f, pretty, table, upload
 
 GROUP = "Files, keys and tokens"
 ALGORITHMS = {"SHA-256": "sha256", "SHA-384": "sha384", "SHA-512": "sha512", "SHA-1": "sha1"}

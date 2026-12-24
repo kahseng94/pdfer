@@ -1,10 +1,11 @@
 """Verify packaged Office conversion and enumerate Tesseract languages in the exact release image."""
 import asyncio
-from io import BytesIO
 import json
 import zipfile
+from io import BytesIO
 
 import pikepdf
+
 from pdfer import ocr, office
 
 

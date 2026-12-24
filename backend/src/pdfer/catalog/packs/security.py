@@ -1,9 +1,9 @@
 """The browser handles encryption keys and file contents. Passphrases use operating-system randomness."""
 
-from functools import lru_cache
-from importlib.resources import files
 import math
 import secrets
+from functools import lru_cache
+from importlib.resources import files
 
 from pdfer.developer.model import Tool, area, choice, field_spec as f, table, upload
 

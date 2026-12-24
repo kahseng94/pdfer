@@ -1,6 +1,12 @@
 import io
 import json
 import struct
+
+import pytest
+
+# The guest speaks to Unix terminals and block devices, so there is nothing to test on Windows.
+pytest.importorskip("fcntl")
+
 from guest import HEADER_BYTES, run_job
 
 

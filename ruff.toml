@@ -1,0 +1,27 @@
+# Lint settings for every Python file in the repository: the engine and its
+# tests, the optional OCR runtime, and the browser and desktop build scripts.
+# Check from the repository root with: uvx ruff@0.17.6 check
+src = ["backend/src", "backend/tests", "backend/ocr-runtime", "browser", "desktop"]
+# The optional OCR runtime is the oldest interpreter in the repository.
+target-version = "py312"
+extend-exclude = [".local-backups"]
+# Matches the code as written: imports and expressions stay on one line.
+line-length = 160
+
+[lint]
+ignore = [
+    # Long word lists are written as one string and split, on purpose: the
+    # quoted-list form the rule asks for is harder to read and to edit.
+    "SIM905",
+    # Bad tool input is raised as ValueError everywhere, with a message shown
+    # to the user, and some handlers catch only ValueError. Raising TypeError
+    # at the few places this rule points to would not be a safe swap.
+    "TRY004",
+]
+
+[lint.isort]
+combine-as-imports = true
+
+[lint.flake8-comprehensions]
+# dict(key=value) is used deliberately for option sets, mostly in tests.
+allow-dict-calls-with-keyword-arguments = true

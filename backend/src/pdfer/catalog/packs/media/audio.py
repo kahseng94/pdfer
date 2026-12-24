@@ -9,7 +9,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from pdfer.developer.model import Download, Tool, choice, data_uri, field_spec as field, table, upload
-from .engine import Job, clip, number_string as num, require_audio, require_video, tempos, MAX_OUTPUT
+
+from .engine import MAX_OUTPUT, Job, clip, number_string as num, require_audio, require_video, tempos
 
 AUDIO = upload("Audio or video file", accept="audio/*,video/*")
 CLIP = [

@@ -97,7 +97,7 @@ def serve():
                 run_job(source, target, request_id)
                 os.fsync(target.fileno())
                 print(f"PDFER1 DONE {request_id}", flush=True)
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 - report any failed job to the page and keep serving
                 print("PDFER1 ERROR " + json.dumps(str(error)), flush=True)
 
 

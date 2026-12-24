@@ -142,7 +142,7 @@ def _description(form, name, field, index, page_map, frames):
     if field.is_text and not (field.is_password or field.is_file_select or field.is_rich_text):
         item.update(type="text", value=field.value, multiline=field.is_multiline, maxLength=field.max_length)
     elif field.is_checkbox or field.is_radio_button:
-        states = sorted({str(key)[1:] for widget in widgets for key in widget.get("/AP", {}).get("/N", {}).keys() if str(key) != "/Off"})
+        states = sorted({str(key)[1:] for widget in widgets for key in widget.get("/AP", {}).get("/N", {}) if str(key) != "/Off"})
         if states and (field.is_radio_button or len(states) == 1):
             current = field._field.value
             value = str(current)[1:] if current is not None and str(current) != "/Off" else ""
@@ -159,7 +159,7 @@ def _description(form, name, field, index, page_map, frames):
         # Each checkbox or radio button widget turns on one state; say which, so it can be clicked on the page.
         for box, widget in placed:
             appearances = widget.get("/AP", {}).get("/N")
-            states = [str(key)[1:] for key in appearances.keys() if str(key) != "/Off"] if isinstance(appearances, pikepdf.Dictionary) else []
+            states = [str(key)[1:] for key in appearances if str(key) != "/Off"] if isinstance(appearances, pikepdf.Dictionary) else []
             if len(states) == 1: box["option"] = states[0]
     item["boxes"] = sorted((box for box, _ in placed), key=lambda box: (box["page"], box["y"], box["x"]))
     return item

@@ -1,16 +1,18 @@
-from io import BytesIO
 from decimal import Decimal
+from io import BytesIO
+
 import pytest
 import qrcode
 import zxingcpp as zx
 from fastapi.testclient import TestClient
 from PIL import Image
+
 from pdfer.api import app
 from pdfer.catalog.packs import utilities
 from pdfer.catalog.packs.utilities.calendar_tools import duration
+from pdfer.catalog.packs.utilities.codes import gtin
 from pdfer.catalog.packs.utilities.mathematics import calculate
 from pdfer.catalog.packs.utilities.units import convert
-from pdfer.catalog.packs.utilities.codes import gtin
 from pdfer.developer.model import FileInput
 
 EXPECTED = "add-days age-calculator amount-in-words area-converter average-calculator barcode-generator bmi-calculator bytes-converter cagr-calculator calorie-calculator compound-interest countdown-timer date-difference discount-calculator duration-calculator ean-barcode electricity-cost-calculator emi-calculator exponent-calculator factorial-calculator fraction-calculator fuel-cost-calculator gcd-lcm inflation-calculator length-converter loan-calculator logarithm-calculator modulo-calculator mortgage-calculator number-to-words pace-calculator percentage-calculator percentage-change pomodoro-timer prime-checker proportion-calculator qr-scanner quadratic-solver ratio-calculator relative-time resolution-calculator roman-numerals rule-of-72 savings-goal scientific-calculator simple-interest sip-calculator speed-converter split-bill stopwatch temperature-converter time-calculator timer tip-calculator unit-converter unit-price upc-barcode vat-calculator vcard-qr volume-converter week-number weight-converter weighted-average wifi-qr working-days".split()

@@ -46,7 +46,7 @@ def _stamp(values, templates, suffix):
             fields = {"filename": name, "date": chosen, "page": str(number), "pages": str(len(pdf.pages))}
             edits = []
             for position, template in templates:
-                text = FIELDS.sub(lambda m: fields[m[1]], template)
+                text = FIELDS.sub(lambda m, fields=fields: fields[m[1]], template)
                 style = core.StampStyle(position=position, margin=min(24, min(width, height) * unit / 10),
                                         size=10, color=(0.12, 0.12, 0.12), family="sans")
                 edits.append(core._place_stamp(number, width, height, unit, style, text))
@@ -76,10 +76,11 @@ def _text_font():
 
 
 def plain_text(values):
-    from reportlab.pdfbase.pdfmetrics import getFont, stringWidth
     import unicodedata
-    from reportlab.pdfgen.canvas import Canvas
+
     import regex
+    from reportlab.pdfbase.pdfmetrics import getFont, stringWidth
+    from reportlab.pdfgen.canvas import Canvas
 
     text = values.text()
     name = "text"

@@ -1,12 +1,14 @@
 """Markup minification, text comparisons, regex references and local editor descriptors."""
 
 import difflib
+import json
 import re
 from html.parser import HTMLParser
+
 import tinycss2
 from rcssmin import cssmin
+
 from ..model import Tool, area, choice, field_spec as f, parse_json, table
-import json
 
 GROUP = "Code editors and patterns"
 HTML = area("HTML", "<main><h1>Hello</h1><p>A local preview.</p></main>")
@@ -14,7 +16,7 @@ CSS = area("CSS", ".card { color: #245c53; padding: 1rem; }")
 
 
 class HtmlMinifier(HTMLParser):
-    block = set(
+    block = frozenset(
         "html head body main div section article header footer h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table thead tbody tfoot tr th td p nav aside".split()
     )
 

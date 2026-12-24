@@ -1,11 +1,13 @@
 """Arithmetic and scientific calculations on local input."""
 
 import ast
-from decimal import Decimal as D
-from fractions import Fraction
 import math
 import re
+from decimal import Decimal as D
+from fractions import Fraction
+
 from pdfer.developer.model import Tool, area, choice, field_spec as f, table
+
 from ._common import dec, display, number, numbers
 
 

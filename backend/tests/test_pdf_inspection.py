@@ -2,8 +2,8 @@ from io import BytesIO
 from zipfile import ZipFile
 
 import pikepdf
-from PIL import Image
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from pdfer import core, inspection
 from pdfer.api import app

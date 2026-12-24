@@ -1,12 +1,12 @@
-from io import BytesIO
 import os
+from io import BytesIO
 
 import pikepdf
 import pytest
-from conftest import make_pdf
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
+from conftest import make_pdf
 from pdfer import core, signatures
 from pdfer.api import app
 

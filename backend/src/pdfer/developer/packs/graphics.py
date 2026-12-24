@@ -13,6 +13,7 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageOps, UnidentifiedI
 from pygments import lex
 from pygments.lexers import get_lexer_by_name
 from pygments.styles import get_style_by_name
+
 from ..model import Download, Tool, area, choice, data_uri, field_spec as f, table, upload
 
 GROUP = "Graphics and CSS layout"
@@ -188,7 +189,7 @@ def placeholder(v):
     bg, ink = colored(v.text("background")), colored(v.text("ink"))
     fmt = v.text("format")
     if fmt == "SVG":
-        hx = lambda c: "#%02x%02x%02x" % c[:3]
+        hx = lambda c: "#{:02x}{:02x}{:02x}".format(*c[:3])
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="100%" height="100%" fill="{hx(bg)}"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="{min(h * 0.45, w * 1.35 / max(1, len(txt))):.2f}" fill="{hx(ink)}">{escape(txt)}</text></svg>'
         return Download("placeholder.svg", svg.encode(), "image/svg+xml")
     im = Image.new("RGB", (w, h), bg[:3])

@@ -28,7 +28,7 @@ def status() -> dict:
     if not python().is_file() or not (RUNTIME / "worker.py").is_file():
         return unavailable
     try:
-        process = subprocess.run([*command(), "--status"], capture_output=True, text=True, timeout=10)
+        process = subprocess.run([*command(), "--status"], capture_output=True, text=True, timeout=10, check=False)
         value = json.loads(process.stdout)
         if process.returncode or not isinstance(value, dict) or type(value.get("available")) is not bool:
             return unavailable

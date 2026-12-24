@@ -5,10 +5,10 @@ from io import BytesIO
 import pikepdf
 import pypdfium2 as pdfium
 import pytest
-from conftest import images, make_image_pdf, make_pdf
 from fastapi import UploadFile
 from fastapi.testclient import TestClient
 
+from conftest import images, make_image_pdf, make_pdf
 from pdfer import api, core
 
 

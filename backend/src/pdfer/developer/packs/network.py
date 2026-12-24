@@ -3,9 +3,10 @@
 import ipaddress as ip
 import mimetypes
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import quote, quote_plus, unquote, unquote_plus
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from ..model import Tool, choice, field_spec as f, table
 
 GROUP = "Network and numeric utilities"
@@ -145,12 +146,12 @@ def timestamp(v):
         raise ValueError("Unknown IANA time zone.") from None
     raw = v.text().strip()
     if not raw:
-        date = datetime.now(timezone.utc)
+        date = datetime.now(UTC)
     elif re.fullmatch(r"[+-]?\d+(?:\.\d+)?", raw):
         n = float(raw)
         ms = v.text("units") == "Milliseconds" or v.text("units") == "Auto" and abs(n) >= 100_000_000_000
         try:
-            date = datetime.fromtimestamp(n / 1000 if ms else n, timezone.utc)
+            date = datetime.fromtimestamp(n / 1000 if ms else n, UTC)
         except (OSError, OverflowError):
             raise ValueError("Timestamp outside the supported date range.") from None
     else:
@@ -162,7 +163,7 @@ def timestamp(v):
         [
             ("Unix seconds", str(date.timestamp())),
             ("Unix milliseconds", str(round(date.timestamp() * 1000))),
-            ("UTC", date.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")),
+            ("UTC", date.astimezone(UTC).isoformat().replace("+00:00", "Z")),
             (f"Local ({zone})", date.astimezone(zone).isoformat()),
         ],
     )
@@ -192,7 +193,7 @@ def base(v):
 def url_codec(v, decode=False):
     form = v.text("space") == "Form (+)"
     if decode:
-        if re.search(r"%(?![a-f0-9]{2})", v.text(), re.I):
+        if re.search(r"%(?![a-f0-9]{2})", v.text(), re.IGNORECASE):
             raise ValueError("A percent escape needs two hex digits.")
         return (unquote_plus if form else unquote)(v.text(), errors="strict")
     return (quote_plus if form else quote)(v.text(), safe="")

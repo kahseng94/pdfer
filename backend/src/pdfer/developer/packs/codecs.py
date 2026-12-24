@@ -5,6 +5,7 @@ import codecs
 import html
 import re
 import unicodedata
+
 from ..model import Tool, area, choice, table
 
 GROUP = "Text encodings"
@@ -63,7 +64,7 @@ def code_points(v):
     for token in re.split(r"[\s,]+", v.text().strip()):
         if not token:
             continue
-        match = re.fullmatch(r"(?:U\+|0x)?([a-f0-9]{1,6})", token, re.I)
+        match = re.fullmatch(r"(?:U\+|0x)?([a-f0-9]{1,6})", token, re.IGNORECASE)
         if not match:
             raise ValueError(f"Invalid code point {token!r}.")
         code = int(match[1], 16)

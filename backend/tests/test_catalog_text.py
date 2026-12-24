@@ -3,6 +3,7 @@ import json
 import pytest
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
+
 from pdfer.api import app
 from pdfer.catalog.packs.text import TOOLS
 from pdfer.catalog.packs.text.unicode_styles import STYLES

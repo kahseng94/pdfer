@@ -52,7 +52,7 @@ def prepare_signature(data: bytes, *, remove_white: bool = False, trim: bool = T
             image = ImageOps.exif_transpose(opened).convert("RGBA")
     except PdfToolError:
         raise
-    except Exception:
+    except Exception:  # noqa: BLE001 - PIL raises a mixed bag for data it can't read
         raise PdfToolError("That signature image could not be read.") from None
     edge = 1584 if trim else 1600
     image.thumbnail((edge, edge), Image.Resampling.LANCZOS)
@@ -606,7 +606,7 @@ def _recompress_xobjects(
     if not isinstance(xobjects, pikepdf.Dictionary):
         return
 
-    for _, obj in xobjects.items():
+    for obj in xobjects.values():
         _check_compression(cancelled)
         if not isinstance(obj, pikepdf.Stream):
             continue

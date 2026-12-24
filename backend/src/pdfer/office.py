@@ -67,7 +67,7 @@ def status() -> dict:
     timeout = 180 if os.environ.get("PDFER_BROWSER_GUEST") == "1" else 10
     try:
         result = subprocess.run([executable, "--version"], stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, timeout=timeout, env=_environment())
+                                stderr=subprocess.DEVNULL, timeout=timeout, env=_environment(), check=False)
     except (OSError, subprocess.TimeoutExpired):
         result = None
     available = result is not None and result.returncode == 0

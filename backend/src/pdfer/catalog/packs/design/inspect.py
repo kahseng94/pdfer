@@ -3,13 +3,15 @@
 import colorsys
 import io
 from collections import Counter
-from lxml import etree
+
 import tinycss2
+from lxml import etree
 from PIL import Image, ImageDraw
 
 from pdfer.catalog.vision import MODES, simulate
 from pdfer.developer.model import Tool, area, choice, data_uri, field_spec as f, table, upload
 from pdfer.developer.packs.graphics import colored, encoded, image, linear
+
 from .backgrounds import hex_color, palette_input, png
 from .css import mix
 

@@ -6,6 +6,7 @@ import json
 import re
 
 from jsonpath import findall
+
 from ..model import Tool, area, choice, field_spec, parse_json, pretty, table
 
 GROUP = "JSON"

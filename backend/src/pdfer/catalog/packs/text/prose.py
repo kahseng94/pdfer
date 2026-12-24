@@ -1,9 +1,9 @@
 """Line editing, text extraction and descriptive counts."""
 
-from collections import Counter
 import random
 import re
 import unicodedata
+from collections import Counter
 
 from pdfer.developer.model import Tool, area, choice, field_spec as f, table
 
@@ -67,7 +67,7 @@ def numbers(v):
 # Validate the digit count of the main number separately from its extension.
 PHONE = re.compile(
     r"(?<![\w+])(?P<main>(?:\+\d{1,3}[\s.()-]*)?(?:\(\d{2,5}\)|\d{1,5})(?:[ .()\-]*\d){4,14})(?P<extension>[ \t]*(?:ext\.?|extension|x|#)[ \t]*\d{1,8})?(?![\w])",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -139,7 +139,7 @@ def sentences(text):
         if m[0] == ".":
             tail = text[max(0, m.end() - 12) : m.end()].lower()
             if any(
-                tail == abbr or tail.endswith(" " + abbr) or tail.endswith("\n" + abbr)
+                tail == abbr or tail.endswith((" " + abbr, "\n" + abbr))
                 for abbr in ABBREVIATIONS
             ):
                 continue

@@ -40,7 +40,7 @@ def test_unicode_layer_has_complete_mapping_and_only_invisible_text():
             assert character.encode('utf-16-be').hex().upper().encode() in cmap
         operations = list(pikepdf.parse_content_stream(page))
         assert [int(values[0]) for values, op in operations if str(op) == 'Tr'] == [3]
-        assert set(str(op) for _, op in operations) == {'BT', 'Tr', 'Tf', 'Tm', 'Tj', 'ET'}
+        assert {str(op) for _, op in operations} == {'BT', 'Tr', 'Tf', 'Tm', 'Tj', 'ET'}
         assert not pdf.check_pdf_syntax()
 
 

@@ -2,7 +2,9 @@
 
 from decimal import Decimal as D
 from math import gcd, hypot
+
 from pdfer.developer.model import Tool, choice, table
+
 from ._common import dec, display, number
 
 # Factors express one input unit in the category's reference unit.

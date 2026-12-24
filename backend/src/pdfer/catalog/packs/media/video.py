@@ -4,13 +4,14 @@ import io
 import json
 import math
 import re
-from zipfile import ZipFile, ZIP_STORED
+from zipfile import ZIP_STORED, ZipFile
 
 from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 
 from pdfer.developer.model import Download, Tool, choice, data_uri, field_spec as field, table, upload
+
 from .audio import CLIP
-from .engine import Job, MAX_OUTPUT, clip, number_string as num, require_video, tempos
+from .engine import MAX_OUTPUT, Job, clip, number_string as num, require_video, tempos
 
 VIDEO = upload("Video", accept="video/*")
 FORMAT = choice("format", "Output container", ["MP4", "WebM"])

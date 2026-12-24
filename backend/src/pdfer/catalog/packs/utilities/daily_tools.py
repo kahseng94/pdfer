@@ -4,6 +4,7 @@ import math
 from urllib.parse import quote, urlencode, urlsplit
 
 from pdfer.developer.model import Tool, area, choice, field_spec as f
+
 from ._common import number
 from .codes import FORMAT, SCALE, qr, vcard, wifi
 

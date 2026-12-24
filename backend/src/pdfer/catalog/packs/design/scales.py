@@ -1,8 +1,8 @@
 """Generate type and spacing tokens together with their preview measurements."""
 
 import re
-from pdfer.developer.model import Tool, choice, field_spec as field, table
 
+from pdfer.developer.model import Tool, choice, field_spec as field, table
 
 RATIOS = {
     "Minor second": 16 / 15,
@@ -52,7 +52,7 @@ def spacing(v):
     base = v.number("base", 0.1, 256)
     try:
         parts = re.split(r"[\s,]+", v.text("steps").strip())
-        factors = sorted(set(float(part) for part in parts))
+        factors = sorted({float(part) for part in parts})
     except ValueError:
         raise ValueError("Enter spacing multipliers separated by commas or spaces.") from None
     if not factors or len(factors) > 64 or any(not 0 <= k <= 1000 for k in factors):

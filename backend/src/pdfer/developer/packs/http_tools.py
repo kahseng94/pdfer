@@ -4,6 +4,7 @@ import json
 import re
 import shlex
 from urllib.parse import parse_qsl, unquote_plus, urlencode, urlsplit, urlunsplit
+
 from ..model import Tool, area, choice, field_spec as f, pretty, table
 
 GROUP = "URLs and HTTP"
@@ -89,7 +90,7 @@ def pairs(text):
 
 def query_pairs(v):
     s = v.text().strip()
-    query = urlsplit(s).query if re.match(r"^[a-z][\w+.-]*://", s, re.I) else s.lstrip("?").split("#", 1)[0]
+    query = urlsplit(s).query if re.match(r"^[a-z][\w+.-]*://", s, re.IGNORECASE) else s.lstrip("?").split("#", 1)[0]
     return table(["Key", "Value"], parse_qsl(query, keep_blank_values=True))
 
 

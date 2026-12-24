@@ -1,6 +1,7 @@
 """Local media editing and capture tools."""
 
 from pdfer.developer.model import Tool
+
 from . import audio, signals, video
 
 GROUP = "Media"

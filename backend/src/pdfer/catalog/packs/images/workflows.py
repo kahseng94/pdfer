@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from pdfer.catalog.packs.files import safe_path, unique_paths, zip_bytes
 from pdfer.developer.model import Download, Tool, area, choice, field_spec, table
+
 from .common import FONT, SOURCE, SOURCES, color, colored, encoded, image, number, pixels, result, stem
 
 FORMATS = {

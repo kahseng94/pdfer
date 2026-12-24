@@ -61,7 +61,7 @@ class Font:
 
     @property
     def cmap(self) -> dict[int, str]:
-        self.ttf
+        self.ttf  # noqa: B018 - reading the property loads the font and fills _cmap
         return self._cmap
 
     def has(self, ch: str) -> bool:
@@ -109,7 +109,7 @@ class Font:
         ttf = self.ttf
         scale = 1000 / ttf["head"].unitsPerEm
         head, hhea, post = ttf["head"], ttf["hhea"], ttf["post"]
-        os2 = ttf["OS/2"] if "OS/2" in ttf else None
+        os2 = ttf.get("OS/2")
         cap_height = os2.sCapHeight if os2 is not None and getattr(os2, "sCapHeight", 0) else hhea.ascent * 0.7
         flags = 4  # symbolic: the codes are glyph ids, not any standard encoding
         if post.isFixedPitch:

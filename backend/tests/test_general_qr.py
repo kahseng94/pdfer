@@ -1,8 +1,8 @@
 from io import BytesIO
 
-from PIL import Image
 import pytest
 import zxingcpp
+from PIL import Image
 
 from pdfer.catalog.packs.utilities.daily_tools import TOOLS
 

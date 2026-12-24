@@ -1,12 +1,11 @@
 """Build the locked NumPy source for the emulated CPU's conservative instruction set."""
 
 import hashlib
-from pathlib import Path
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 from urllib.request import urlopen
-
 
 packages = tomllib.loads(Path("/build/uv.lock").read_text())["package"]
 source = next(p["sdist"] for p in packages if p["name"] == "numpy")

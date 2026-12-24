@@ -1,8 +1,8 @@
 """Descriptive statistics with linear-interpolated sample quantiles."""
 
+import re
 from collections import Counter
 from decimal import Decimal, DecimalException, localcontext
-import re
 
 from pdfer.developer.model import Tool, area, field_spec as f, table
 
