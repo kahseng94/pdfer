@@ -1,0 +1,69 @@
+name: Tests
+
+# Runs the same checks the release workflow runs before it builds installers,
+# so a problem shows up on the push that caused it rather than at release time.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v6
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: '0.11.28'
+          python-version: '3.14'
+      - name: Install native build dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install tesseract qpdf
+          echo "QPDF_SOURCE_TREE=$(brew --prefix qpdf)" >> "$GITHUB_ENV"
+          echo "QPDF_BUILD_LIBDIR=$(brew --prefix qpdf)/lib" >> "$GITHUB_ENV"
+      - name: Install OCR dependency (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd
+      - name: Install OCR dependency (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install tesseract --yes --no-progress
+          'C:\Program Files\Tesseract-OCR' | Out-File -FilePath $env:GITHUB_PATH -Append
+      - run: pnpm install --frozen-lockfile
+      - name: Test Python engine
+        run: node desktop/tests/python-ci.cjs
+        timeout-minutes: 15
+      - name: Test browser engine
+        if: runner.os != 'Windows'
+        run: pnpm browser:test
+        timeout-minutes: 5
+      - name: Test frontend
+        run: pnpm --filter pdfer-frontend test
+        timeout-minutes: 5
+      - name: Test desktop integration
+        run: pnpm desktop:test
+        timeout-minutes: 5
+      - name: Lint frontend
+        run: pnpm --filter pdfer-frontend lint
+      - name: Lint Python
+        if: runner.os == 'Linux'
+        run: uvx ruff@0.17.6 check

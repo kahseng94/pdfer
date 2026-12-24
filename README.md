@@ -1292,8 +1292,13 @@ fewer pages. Nothing is downloaded until you press Download ZIP.
 
 ```bash
 pnpm dev        # API on :8000 with reload, UI on http://localhost:5173
-pnpm test       # backend (pytest) and frontend (vitest)
+pnpm test       # backend and browser engine (pytest), frontend (vitest), desktop (node)
+pnpm --filter pdfer-frontend lint   # oxlint
+uvx ruff@0.17.6 check               # Python lint, settings in ruff.toml
 ```
+
+Every push to `main` and every pull request runs these on macOS, Windows and
+Linux (`.github/workflows/tests.yml`).
 
 The OCR tests include real recognition when Tesseract and its English language
 pack are installed, plus automatic-rotation integration tests when `osd` is
