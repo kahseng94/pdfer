@@ -44,7 +44,7 @@ def status(engine: str = "tesseract") -> dict:
     if not executable:
         return {"available": False, "languages": [], "can_rotate": False, "message": _INSTALL}
     try:
-        result = subprocess.run([executable, "--list-langs"], capture_output=True, text=True, timeout=10, check=False)
+        result = subprocess.run([executable, "--list-langs"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return {"available": False, "languages": [], "can_rotate": False, "message": "Tesseract could not start. Check its installation and try again."}
     installed = {line.strip() for line in result.stdout.splitlines() if _LANGUAGE.fullmatch(line.strip())}
@@ -78,8 +78,10 @@ async def _run(arguments: list[str], disconnected: Callable[[], Awaitable[bool]]
     if await disconnected():
         raise asyncio.CancelledError
     try:
+        # Never hand a helper our own input. The desktop app holds that pipe open and a thread here blocks reading
+        # it to notice the app closing; on Windows a program that inherits the pipe can freeze as it starts.
         process = await asyncio.create_subprocess_exec(
-            *arguments, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            *arguments, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             env={**os.environ, "OMP_THREAD_LIMIT": "2"},
         )
     except OSError:

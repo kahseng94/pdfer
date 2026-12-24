@@ -66,7 +66,7 @@ def status() -> dict:
         return {"available": False, "message": _INSTALL}
     timeout = 180 if os.environ.get("PDFER_BROWSER_GUEST") == "1" else 10
     try:
-        result = subprocess.run([executable, "--version"], stdout=subprocess.DEVNULL,
+        result = subprocess.run([executable, "--version"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, timeout=timeout, env=_environment(), check=False)
     except (OSError, subprocess.TimeoutExpired):
         result = None
@@ -125,7 +125,7 @@ async def _run(arguments: list[str], disconnected: Callable[[], Awaitable[bool]]
         raise asyncio.CancelledError
     try:
         process = await asyncio.create_subprocess_exec(
-            *arguments, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            *arguments, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             env=_environment(), start_new_session=os.name != "nt",
         )
     except OSError:
