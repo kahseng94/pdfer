@@ -78,8 +78,7 @@ async def _run(arguments: list[str], disconnected: Callable[[], Awaitable[bool]]
     if await disconnected():
         raise asyncio.CancelledError
     try:
-        # Never hand a helper our own input. The desktop app holds that pipe open and a thread here blocks reading
-        # it to notice the app closing; on Windows a program that inherits the pipe can freeze as it starts.
+        # Helper programs never read input, so give them none rather than whatever this process inherited.
         process = await asyncio.create_subprocess_exec(
             *arguments, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             env={**os.environ, "OMP_THREAD_LIMIT": "2"},

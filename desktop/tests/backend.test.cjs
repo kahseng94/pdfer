@@ -24,20 +24,25 @@ test('desktop server authenticates requests and exits when its parent pipe close
   } finally { await backend?.stop(); await rm(dataDir, { recursive: true, force: true }) }
 })
 
-// The backend blocks reading its input pipe to notice the app closing. A helper
-// program that inherits that pipe can freeze on Windows before it runs, which
-// hangs the request that started it. The OCR check starts Tesseract when it is
-// installed, so it must answer either way.
-test('helper programs start while the backend watches its parent pipe', { timeout: 40000 }, async () => {
+// The backend blocks a thread reading its parent's pipe to notice the app
+// closing. On Windows a blocked read keeps its descriptor locked, and NumPy's
+// OpenBLAS inspects standard input while it loads. With the pipe left on
+// standard input the first request for the tool catalog, which imports NumPy,
+// froze the whole backend. Both requests must answer while the pipe is open.
+test('the tool catalog and helper programs load while the backend watches its parent pipe', { timeout: 90000 }, async () => {
   const root = path.resolve(__dirname, '../..')
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'pdfer-backend-'))
   let backend
   try {
     backend = await startBackend({ command: path.join(root, 'backend/.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python'),
       args: ['-m', 'pdfer.desktop'], env: { PDFER_DATA_DIR: dataDir }, cwd: root })
-    const response = await fetch(`${backend.url}/api/ocr/status`, { headers: { 'x-pdfer-token': backend.token }, signal: AbortSignal.timeout(20000) })
-    assert.equal(response.status, 200)
-    assert.equal(typeof (await response.json()).available, 'boolean')
+    const headers = { 'x-pdfer-token': backend.token }
+    const catalog = await fetch(`${backend.url}/api/catalog/tools`, { headers, signal: AbortSignal.timeout(45000) })
+    assert.equal(catalog.status, 200)
+    assert.ok((await catalog.json()).length > 100)
+    const ocr = await fetch(`${backend.url}/api/ocr/status`, { headers, signal: AbortSignal.timeout(20000) })
+    assert.equal(ocr.status, 200)
+    assert.equal(typeof (await ocr.json()).available, 'boolean')
   } finally { await backend?.stop(); await rm(dataDir, { recursive: true, force: true }) }
 })
 
