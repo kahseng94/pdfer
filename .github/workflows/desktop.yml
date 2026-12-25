@@ -13,7 +13,12 @@ on:
 permissions:
   contents: read
 
+# Tests, installers and the Sparkle update test run side by side. The draft
+# release waits for all three.
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build:
     strategy:
       fail-fast: false
@@ -26,45 +31,15 @@ jobs:
       PDFER_RELEASE: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.release) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - uses: pnpm/action-setup@v6
-      - uses: astral-sh/setup-uv@v10.3.3
-        with:
-          version: '0.11.28'
-          python-version: '3.14'
       - name: Check release version
         if: startsWith(github.ref, 'refs/tags/v')
         run: node -e "if (process.env.GITHUB_REF_NAME !== 'v' + require('./package.json').version) throw Error('Tag must match package.json version')"
-      - name: Install native build dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install tesseract qpdf
-          echo "QPDF_SOURCE_TREE=$(brew --prefix qpdf)" >> "$GITHUB_ENV"
-          echo "QPDF_BUILD_LIBDIR=$(brew --prefix qpdf)/lib" >> "$GITHUB_ENV"
-      - name: Install OCR build dependency (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd libfuse2 xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libasound2
-      - name: Install OCR build dependency (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          choco install tesseract --yes --no-progress
-          'C:\Program Files\Tesseract-OCR' | Out-File -FilePath $env:GITHUB_PATH -Append
-      - run: pnpm install --frozen-lockfile
-      - name: Test Python engine
-        run: node desktop/tests/python-ci.cjs
-        timeout-minutes: 15
-      - name: Test frontend
-        run: pnpm --filter pdfer-frontend test
-        timeout-minutes: 5
-      - name: Test desktop integration
-        run: pnpm desktop:test
-        timeout-minutes: 5
-      - run: pnpm --filter pdfer-frontend lint
+      - uses: ./.github/actions/desktop-setup
+      - name: Compress test builds lightly
+        # Releases keep full compression; test installers are just bigger downloads.
+        if: env.PDFER_RELEASE == '0'
+        shell: bash
+        run: echo "ELECTRON_BUILDER_COMPRESSION_LEVEL=1" >> "$GITHUB_ENV"
       - name: Prepare Apple notarization key
         if: runner.os == 'macOS'
         env:
@@ -106,14 +81,12 @@ jobs:
       - name: Test packaged app (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run --auto-servernum pnpm desktop:smoke
-      - name: Verify Sparkle signatures, installation and relaunch
-        if: runner.os == 'macOS'
-        run: pnpm desktop:sparkle-test
       - name: Upload installers and update metadata
         uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.os }}
           if-no-files-found: error
+          compression-level: 0  # Installers are already compressed.
           path: |
             release/*.dmg
             release/*.zip
@@ -126,9 +99,19 @@ jobs:
         if: always() && runner.os == 'macOS'
         run: rm -f "$RUNNER_TEMP/notarization.p8"
 
+  # Builds its own pair of apps with a temporary key, so it needs no installer.
+  sparkle:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/desktop-setup
+      - run: pnpm desktop:resources
+      - name: Verify Sparkle signatures, installation and relaunch
+        run: pnpm desktop:sparkle-test
+
   release:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release
-    needs: build
+    needs: [tests, build, sparkle]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

@@ -1,26 +1,56 @@
 name: Tests
 
-# Runs the same checks the release workflow runs before it builds installers,
-# so a problem shows up on the push that caused it rather than at release time.
+# The release workflow calls this one too, so installers are only published
+# from a commit that passed the same checks every push gets.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
+# Called from the release workflow, this must not share a group with (and so
+# cancel) the push run for the same branch, hence the run ID there.
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.workflow == 'Tests' && github.ref || github.run_id }}
   cancel-in-progress: true
 
+# Three jobs per OS, each installing only what it uses, so they finish together.
+# Intel Mac (macos-15-intel) is paused: Homebrew no longer ships prebuilt Intel
+# packages, so Tesseract and qpdf compile from source for 30+ minutes.
 jobs:
-  test:
+  engine:
+    name: engine (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        # Intel Mac (macos-15-intel) is paused: Homebrew no longer ships prebuilt
-        # Intel packages, so Tesseract and qpdf compile from source for 30+ minutes.
+        os: [macos-15, windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: '0.11.28'
+          python-version: '3.14'
+      - name: Test Python engine
+        # The two ignored files need Tesseract and PDF.js; the integration job runs them.
+        run: node desktop/tests/python-ci.cjs --ignore=tests/test_ocr.py --ignore=tests/test_paddle_ocr.py
+        timeout-minutes: 15
+      - name: Test browser engine
+        if: runner.os != 'Windows'
+        run: uv --directory backend run pytest ../browser/test_guest.py -q
+        timeout-minutes: 5
+      - name: Lint Python
+        if: runner.os == 'Linux'
+        run: uvx ruff@0.17.6 check
+
+  integration:
+    name: integration (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
         os: [macos-15, windows-2022, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
@@ -33,39 +63,51 @@ jobs:
         with:
           version: '0.11.28'
           python-version: '3.14'
-      - name: Install native build dependencies (macOS)
+      - name: Install Tesseract (macOS)
         if: runner.os == 'macOS'
-        run: |
-          brew install tesseract qpdf
-          echo "QPDF_SOURCE_TREE=$(brew --prefix qpdf)" >> "$GITHUB_ENV"
-          echo "QPDF_BUILD_LIBDIR=$(brew --prefix qpdf)/lib" >> "$GITHUB_ENV"
-      - name: Install OCR dependency (Linux)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: brew install tesseract
+      - name: Install Tesseract (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd
-      - name: Install OCR dependency (Windows)
+      - name: Install Tesseract (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install tesseract --yes --no-progress
           'C:\Program Files\Tesseract-OCR' | Out-File -FilePath $env:GITHUB_PATH -Append
-      - run: pnpm install --frozen-lockfile
-      - name: Test Python engine
-        run: node desktop/tests/python-ci.cjs
+      # One test reads our OCR text back with PDF.js. The skipped install scripts only
+      # download Electron and set up Python, which the test step does itself.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Test OCR
+        run: node desktop/tests/python-ci.cjs tests/test_ocr.py tests/test_paddle_ocr.py
         timeout-minutes: 15
-      - name: Test browser engine
-        if: runner.os != 'Windows'
-        run: pnpm browser:test
+      - name: Test desktop integration
+        # Starts the real Python backend, so it belongs with the job that has both.
+        run: pnpm desktop:test
         timeout-minutes: 5
+
+  frontend:
+    name: frontend (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v6
+      # Skips the Electron download and Python setup, which these tests don't use.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Test frontend
         run: pnpm --filter pdfer-frontend test
         timeout-minutes: 5
-      - name: Test desktop integration
-        run: pnpm desktop:test
-        timeout-minutes: 5
       - name: Lint frontend
         run: pnpm --filter pdfer-frontend lint
-      - name: Lint Python
-        if: runner.os == 'Linux'
-        run: uvx ruff@0.17.6 check

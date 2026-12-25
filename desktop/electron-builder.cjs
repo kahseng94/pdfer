@@ -6,6 +6,14 @@ const { distribution } = require('./sparkle/prepare.cjs')
 normalizeSigningEnvironment()
 const settings = releaseSettings()
 
+// The signer runs codesign once per binary-looking file, including thousands of
+// timezone, locale and font files. The app's own signature already seals those,
+// so only code needs an individual one. Patterns match the full path.
+const signIgnore = [
+  '/Resources/.*\\.(asar|bin|dat|gz|icns|mo|nib|pak|pfb|strings|traineddata|ttf|wasm|zip)$',
+  '/Resources/.*/tzdata/zoneinfo/',
+]
+
 module.exports = {
   appId: 'com.pdfer.desktop', productName: 'pdfer',
   directories: { output: process.env.PDFER_OUTPUT_DIR || 'release', buildResources: 'desktop/assets' },
@@ -33,7 +41,7 @@ module.exports = {
   // macOS uses signed Sparkle feeds; NSIS/AppImage continue using electron-updater.
   publish: process.platform === 'darwin' ? null : settings.publish,
   mac: { category: 'public.app-category.productivity', target: ['dmg', 'zip'], minimumSystemVersion: '15.0',
-    identity: settings.osSigning ? undefined : '-',
+    identity: settings.osSigning ? undefined : '-', signIgnore,
     hardenedRuntime: settings.osSigning, notarize: settings.notarize,
     extraFiles: [{ from: path.join(distribution, 'Sparkle.framework'), to: 'Frameworks/Sparkle.framework' }],
     extraResources: [{ from: 'desktop/resources/native', to: 'native' }],

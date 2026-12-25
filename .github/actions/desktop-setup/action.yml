@@ -1,0 +1,40 @@
+name: Set up desktop build
+description: Install the tools and dependencies needed to package the desktop app
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+    - uses: pnpm/action-setup@v6
+    - uses: astral-sh/setup-uv@v10.3.3
+      with:
+        version: '0.11.28'
+        python-version: '3.14'
+    - name: Install native build dependencies (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: brew install tesseract
+    - name: Install qpdf to compile pikepdf (Intel Mac)
+      # Apple silicon uses pikepdf's prebuilt wheel, which carries its own qpdf.
+      if: runner.os == 'macOS' && runner.arch == 'X64'
+      shell: bash
+      run: |
+        brew install qpdf
+        echo "QPDF_SOURCE_TREE=$(brew --prefix qpdf)" >> "$GITHUB_ENV"
+        echo "QPDF_BUILD_LIBDIR=$(brew --prefix qpdf)/lib" >> "$GITHUB_ENV"
+    - name: Install OCR build dependency (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd libfuse2 xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libasound2
+    - name: Install OCR build dependency (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        choco install tesseract --yes --no-progress
+        'C:\Program Files\Tesseract-OCR' | Out-File -FilePath $env:GITHUB_PATH -Append
+    - run: pnpm install --frozen-lockfile
+      shell: bash

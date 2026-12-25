@@ -105,7 +105,7 @@ async function run() {
     await fsp.mkdir(path.dirname(installed), { recursive: true })
     execFileSync('/usr/bin/ditto', [original, installed])
     archive = path.join(directory, 'update.zip')
-    execFileSync('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', update, archive])
+    execFileSync('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', '--zlibCompressionLevel', '1', update, archive])
     const appcastFile = path.join(directory, 'feed.xml')
     signAppcast({ archive, output: appcastFile, version: '0.1.1', url: `${origin}/update.zip`, seed, publicKey })
     feed = fs.readFileSync(appcastFile, 'utf8')

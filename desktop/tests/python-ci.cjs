@@ -1,5 +1,6 @@
 // Keep native-code hangs from trapping CI's inherited output pipes. Stream a
 // separate log and terminate the complete test process tree on a hard deadline.
+// Tests run on every core; extra arguments (paths, --ignore) go to pytest.
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawn, spawnSync } = require('node:child_process')
@@ -13,7 +14,8 @@ const reader = fs.openSync(file, 'r')
 const decoder = new StringDecoder('utf8')
 let offset = 0, finished = false
 const child = spawn('uv', ['--directory', 'backend', 'run', 'pytest', '-x', process.platform === 'win32' ? '-vv' : '-q',
-  '--timeout=120', '--timeout-method=thread', '-o', 'faulthandler_timeout=90'], {
+  '-n', 'auto', '--dist', 'worksteal',
+  '--timeout=120', '--timeout-method=thread', '-o', 'faulthandler_timeout=90', ...process.argv.slice(2)], {
   cwd: path.resolve(__dirname, '../..'), env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8' },
   detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', output, output],
 })

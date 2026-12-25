@@ -21,7 +21,8 @@ additional software. All conversion and temporary files stay on this computer.
 
 The Mac installers require macOS 15 or newer, matching the bundled PDF engine.
 Build-machine prerequisites: Node 24, pnpm (the version in package.json), uv,
-and Tesseract with `eng` and `osd` data. On macOS: `brew install tesseract qpdf`.
+and Tesseract with `eng` and `osd` data. On macOS: `brew install tesseract`
+(Intel Macs also need `qpdf`).
 On Ubuntu: `sudo apt install tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd`.
 On Windows, install Tesseract and put its folder on PATH. These dependencies
 are needed only by developers, not by the person installing pdfer.
@@ -83,7 +84,8 @@ macOS arm64 uses Sparkle, Windows NSIS and Linux AppImage use electron-updater.
 Intel Mac (x64) builds are paused. Homebrew no longer ships prebuilt Intel
 packages, so Tesseract, qpdf and everything they depend on compile from source
 on the Intel runner, which takes far too long. 0.4.1 is the last Intel build.
-To bring Intel back, add `macos-15-intel` to the `os` matrix in both workflows.
+To bring Intel back, add `macos-15-intel` to every `os` matrix in both workflows,
+and install and configure qpdf in the test jobs as the `desktop-setup` action does.
 
 The workflow uses its public GitHub repository (`GITHUB_REPOSITORY`) as the
 release host. A private source repository needs a separately configured public
